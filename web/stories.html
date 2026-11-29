@@ -16,7 +16,7 @@ function draw() {
   list.replaceChildren(); const shown = all.filter(s => !on.size || on.has(s.culture_id));
   if (!shown.length) list.append(el("p", {text: "No stories yet."}));
   shown.forEach(s => list.append(el("div", {class: "item story", style: "--cc:" + COLORS[s.culture_id]}, [
-    el("img", {class: "card-art", src: "img/s-" + s.culture_id + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}),
+    el("img", {class: "card-art", src: "img/s-" + s.culture_id + (["hindu","christian","muslim","buddhist"].includes(s.culture_id) ? ".jpg" : ".svg"), alt: "", loading: "lazy", width: "300", height: "96"}),
     el("div", {class: "meta", text: NAMES[s.culture_id]}), el("h3", {text: s.title}), el("p", {text: s.body}),
     s.lesson ? el("p", {class: "lesson"}, [el("strong", {text: "What it teaches: "}), s.lesson]) : "", cardActions(s.title, s.body, null, "s-" + s.culture_id)])));
 }

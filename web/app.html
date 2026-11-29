@@ -128,7 +128,7 @@ function renderToday(box, d, items, stories, soonRows, offlineNote) {
   items.forEach(i => box.append(card(i.culture_id, i.type, i.title, i.description, null, i.meaning)));
   if (stories.length) box.append(el("h2", {text: "Story for today"}));
   stories.forEach(s => box.append(el("div", {class: "item story", style: "--cc:var(--sun)"}, [
-    el("img", {class: "card-art", src: "img/s-" + s.culture_id + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}), el("div", {class: "meta", text: NAMES[s.culture_id]}), el("h3", {text: s.title}), el("p", {text: s.body}),
+    el("img", {class: "card-art", src: "img/s-" + s.culture_id + (["hindu","christian","muslim","buddhist"].includes(s.culture_id) ? ".jpg" : ".svg"), alt: "", loading: "lazy", width: "300", height: "96"}), el("div", {class: "meta", text: NAMES[s.culture_id]}), el("h3", {text: s.title}), el("p", {text: s.body}),
     s.lesson ? el("p", {class: "lesson"}, [el("strong", {text: "What it teaches: "}), s.lesson]) : "", cardActions(s.title, s.body, null, "s-" + s.culture_id)])));
   const week = soonRows.filter(r => daysUntil(r.on_date) <= 7);
   if (week.length) {
