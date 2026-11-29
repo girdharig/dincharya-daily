@@ -1,0 +1,15 @@
+-- Schedules the digest every 15 minutes.
+-- deploy.sh fills in the two values below and writes cron.sql. Paste cron.sql
+-- into the Supabase SQL editor and run it once.
+select cron.schedule(
+  'send-digest',
+  '*/15 * * * *',
+  $$
+  select net.http_post(
+    url     := '${FUNCTIONS_URL}/send-digest',
+    headers := jsonb_build_object(
+      'Content-Type',  'application/json',
+      'Authorization', 'Bearer ${CRON_SECRET}')
+  );
+  $$
+);

@@ -1,0 +1,34 @@
+# Minimal Supabase CLI config. `supabase link` fills in the rest.
+project_id = "dincharya"
+
+# These functions are public (sign-up form, email links, cron). Each one does
+# its own checking: tokens for confirm/unsubscribe/preferences, CRON_SECRET for
+# send-digest.
+[functions.subscribe]
+verify_jwt = false
+[functions.confirm]
+verify_jwt = false
+[functions.unsubscribe]
+verify_jwt = false
+[functions.preferences]
+verify_jwt = false
+[functions.send-digest]
+verify_jwt = false
+[functions.whatsapp]
+verify_jwt = false
+[functions.whatsapp-webhook]
+verify_jwt = false
+[functions.feedback]
+verify_jwt = false
+[functions.track]
+verify_jwt = false
+[functions.admin]
+verify_jwt = false
+[functions.wellness]
+verify_jwt = false
+[functions.telegram-webhook]
+verify_jwt = false
+[functions.mindful]
+verify_jwt = false
+[functions.calendar]
+verify_jwt = false

@@ -1,0 +1,11 @@
+[build]
+  publish = "web"
+  command = "echo 'Static site – no build required'"
+
+# Headers are also in web/_headers; Netlify supports both
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"

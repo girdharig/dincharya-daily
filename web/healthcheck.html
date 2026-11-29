@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<title>Health Check · Dincharya</title>
+<meta name="description" content="A quick, private wellness check. Answer a few simple questions about movement, sleep, eating, stress and more, and get a snapshot with practical suggestions.">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#1E2340"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta property="og:type" content="website"><meta property="og:site_name" content="Dincharya"><meta property="og:title" content="Health Check · Dincharya"><meta property="og:description" content="A quick, private wellness check. Answer a few simple questions about movement, sleep, eating, stress and more, and get a snapshot with practical suggestions."><meta property="og:image" content="https://www.dincharya.co.in/icons/og.png"><meta property="og:url" content="https://www.dincharya.co.in/healthcheck"><meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="https://www.dincharya.co.in/healthcheck"></head>
+<body data-page="healthcheck" data-cta="off">
+<main class="page" id="root"></main>
+<script src="config.js"></script><script src="common.js"></script><script src="healthcheck.js"></script>
+<script>
+const HC = HealthCheck, root = document.getElementById("root");
+const COLOR = {good: "#1E8E5A", improve: "#C98A0B", attention: "#C23B6B"}, LABEL = {good: "✅ Going well", improve: "🟡 Room to improve", attention: "🔴 Needs attention"}, WORD = {good: "Going well", improve: "Room to improve", attention: "Needs attention"};
+const D = {age: "", sex: "", hUnit: "cm", height: "", feet: "", inches: "", wUnit: "kg", weight: "", waist: "", pregnant: false, activity: "", strength: "", sitting: "", sleep: "", rested: "", veg: "", sweets: "", fried: "", tobacco: "", alcohol: "", stress: ["", "", "", ""], mood: ["", ""], flags: {}};
+const STEPS = ["About you", "Movement", "Sleep", "Eating", "Habits", "Stress and mood", "Warning signs"];
+let step = 0, restored = false;
+const store = {get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage is optional */ } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} }};
+const hist = () => { const h = store.get("dina_hc", []); return Array.isArray(h) ? h : []; };
+const saveDraft = () => store.set("dina_hc_draft", {D, step});
+{ const d = store.get("dina_hc_draft", null); if (d && d.D) { Object.assign(D, d.D); step = Math.min(Math.max(+d.step || 0, 0), STEPS.length - 1); restored = JSON.stringify(d.D) !== JSON.stringify(JSON.parse(JSON.stringify(D))) || !!d.D.age; } }
+
+// ---- building blocks ----
+function chipRow(key, opts) {
+  const box = el("div", {class: "chips", role: "group"}), btns = [];
+  opts.forEach(([v, l]) => { const b = el("button", {type: "button", class: "chip", style: "--cc:var(--acc)", "aria-pressed": String(D[key] === v), text: l});
+    b.onclick = () => { D[key] = D[key] === v ? "" : v; btns.forEach((x, i) => x.setAttribute("aria-pressed", String(D[key] === opts[i][0]))); saveDraft(); }; btns.push(b); box.append(b); });
+  return box;
+}
+function numIn(key, label, attrs = {}, hint) {
+  const i = el("input", {id: key, type: "number", inputmode: "decimal", value: String(D[key] ?? ""), ...attrs}); i.oninput = () => { D[key] = i.value; saveDraft(); };
+  return el("div", {}, [el("label", {for: key, text: label}), i, hint ? el("p", {class: "hint", text: hint}) : ""]);
+}
+const q = (text, node, why) => el("div", {}, [el("p", {class: "q", text}), why ? el("p", {class: "hint", text: why}) : "", node]);
+function sel(group, i, label, scale) {
+  const s = el("select", {id: group + i}, [el("option", {value: "", text: "Choose…"})].concat(scale.map((t, n) => el("option", {value: String(n), text: t})))); s.value = D[group][i];
+  s.onchange = () => { D[group][i] = s.value; saveDraft(); }; return el("div", {}, [el("label", {for: group + i, text: label}), s]);
+}
+function unitRow(key, opts) { return chipRow(key, opts); }
+
+// ---- the questions, one section at a time ----
+function stepNodes() {
+  switch (step) {
+    case 0: {
+      const pregnant = el("input", {type: "checkbox", id: "pregnant", style: "width:auto"}); pregnant.checked = !!D.pregnant; pregnant.onchange = () => { D.pregnant = pregnant.checked; saveDraft(); };
+      const height = D.hUnit === "ft" ? el("div", {class: "pair"}, [numIn("feet", "Feet", {min: "3", max: "7"}), numIn("inches", "Inches", {min: "0", max: "11"})]) : numIn("height", "Height (cm), optional", {min: "100", max: "230", placeholder: "e.g. 165"});
+      const weight = numIn("weight", D.wUnit === "lb" ? "Weight (lb), optional" : "Weight (kg), optional", {min: "20", max: "600", placeholder: D.wUnit === "lb" ? "e.g. 140" : "e.g. 62"});
+      return [numIn("age", "Your age (years)", {min: "18", max: "100", placeholder: "e.g. 35"}), q("Sex", chipRow("sex", HC.OPT.sex), "Only used to choose the right waist limit. You can skip it."),
+        q("Height units", unitRow("hUnit", [["cm", "cm"], ["ft", "feet and inches"]])), height, q("Weight units", unitRow("wUnit", [["kg", "kg"], ["lb", "pounds"]])), weight,
+        numIn("waist", "Waist (cm), optional", {min: "40", max: "200", placeholder: "e.g. 80"}, "Measure around your belly button, breathing out normally."), el("label", {class: "check", for: "pregnant"}, [pregnant, el("span", {text: "I'm pregnant (weight and waist will be skipped)"})])];
+    }
+    case 1: return [q("Minutes of brisk activity in a typical week", chipRow("activity", HC.OPT.activity), "Brisk means you can talk but not sing: fast walking, cycling, sports, dancing."), q("Days a week you do strength activity", chipRow("strength", HC.OPT.strength), "Weights, resistance bands, push-ups, squats or strength-based yoga."), q("Hours you sit on a typical day", chipRow("sitting", HC.OPT.sitting))];
+    case 2: return [q("Hours of sleep on a typical night", chipRow("sleep", HC.OPT.sleep)), q("How often do you wake up feeling rested?", chipRow("rested", HC.OPT.rested))];
+    case 3: return [q("Portions of vegetables and fruit a day", chipRow("veg", HC.OPT.veg), "One portion is about a fist, or a small bowl of vegetables or one fruit."), q("Sugary drinks or sweets in a week", chipRow("sweets", HC.OPT.sweets)), q("Fried or packaged snacks in a week", chipRow("fried", HC.OPT.fried))];
+    case 4: return [q("Do you use tobacco in any form?", chipRow("tobacco", HC.OPT.tobacco), "Cigarettes, bidis, chewing tobacco, gutka, hookah or vaping."), q("How often do you drink alcohol?", chipRow("alcohol", HC.OPT.alcohol))];
+    case 5: return [el("p", {class: "sub", text: "Stress: thinking about the last month."}), ...HC.STRESS_Q.map(([t], i) => sel("stress", i, t, HC.SCALE5)), el("p", {class: "sub", text: "Mood: over the last 2 weeks, how often have you been bothered by…"}), ...HC.MOOD_Q.map((t, i) => sel("mood", i, t, HC.SCALE4))];
+    default: return [el("p", {class: "sub", text: "Tick any that apply to you right now or recently. It's fine to tick none."}), ...[...HC.FLAGS.urgent, ...HC.FLAGS.soon].map(([k, t]) => { const c = el("input", {type: "checkbox", id: "flag-" + k, style: "width:auto"}); c.checked = !!D.flags[k]; c.onchange = () => { D.flags[k] = c.checked; saveDraft(); }; return el("label", {class: "check", for: "flag-" + k}, [c, el("span", {text: t})]); })];
+  }
+}
+function form() {
+  root.replaceChildren();
+  root.append(el("img", {class: "banner", src: "img/h-walk.svg", alt: "", width: "800", height: "300", style: "height:140px"}), el("h1", {text: "Health Check"}));
+  if (step === 0) {
+    root.append(el("p", {class: "lead", text: "A quick, private snapshot of your everyday health habits. About 3 minutes."}),
+      el("div", {class: "disc"}, [el("strong", {text: "A general wellness check, not a medical test or diagnosis. "}), "For adults (18+). Your answers stay on this device. If you have chest pain, trouble breathing or other emergency symptoms, call ", el("strong", {text: "112"}), " now."]));
+    const last = hist()[0]; if (last) root.append(el("p", {class: "sub", text: "Last saved check, " + new Date(last.date).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}) + ": " + last.counts.good + " going well, " + last.counts.improve + " room to improve, " + last.counts.attention + " needs attention."}));
+    if (restored) root.append(el("p", {class: "hint"}, ["We kept your unfinished answers on this device. ", el("button", {type: "button", class: "linkbtn", text: "Start over", onclick: () => { for (const k of Object.keys(D)) D[k] = Array.isArray(D[k]) ? D[k].map(() => "") : typeof D[k] === "object" ? {} : typeof D[k] === "boolean" ? false : ["hUnit"].includes(k) ? "cm" : k === "wUnit" ? "kg" : ""; restored = false; store.del("dina_hc_draft"); form(); }})]));
+  }
+  root.append(el("div", {class: "stepbar"}, [el("b", {text: "Step " + (step + 1) + " of " + STEPS.length + " · " + STEPS[step]}), el("div", {class: "prog", role: "progressbar", "aria-valuemin": "1", "aria-valuemax": String(STEPS.length), "aria-valuenow": String(step + 1), "aria-label": "Progress"}, [el("i", {style: "width:" + Math.round((step + 1) / STEPS.length * 100) + "%"})])]));
+  root.append(el("fieldset", {class: "hcset"}, [el("legend", {text: STEPS[step]}), ...stepNodes()]));
+  const msg = el("p", {class: "msg bad", role: "status"}), last = step === STEPS.length - 1;
+  const unitChange = () => { const h = root.querySelector && null; };
+  root.append(el("div", {class: "row"}, [step ? el("button", {class: "btn ghost", text: "Back", onclick: () => { step--; saveDraft(); form(); window.scrollTo(0, 0); }}) : "",
+    el("button", {class: "btn", text: last ? "See my results" : "Next", onclick: () => next(msg)})]), msg);
+}
+function answers() {
+  const a = {age: D.age, sex: D.sex, waist: D.waist, pregnant: D.pregnant, flags: Object.keys(D.flags).filter(k => D.flags[k])};
+  for (const k of ["activity", "strength", "sitting", "sleep", "rested", "veg", "sweets", "fried", "tobacco", "alcohol"]) a[k] = D[k];
+  a.height = D.hUnit === "ft" ? (D.feet !== "" || D.inches !== "" ? HC.feetInchesToCm(D.feet, D.inches) : "") : D.height;
+  a.weight = D.wUnit === "lb" ? (D.weight !== "" ? HC.poundsToKg(D.weight) : "") : D.weight;
+  if (D.stress.every(v => v !== "")) a.stress = D.stress.map(Number); if (D.mood.every(v => v !== "")) a.mood = D.mood.map(Number);
+  return a;
+}
+function next(msg) {
+  if (step === 0) { const age = Number(D.age); if (D.age === "" || !(age >= 18 && age <= 100)) { msg.textContent = age < 18 && D.age !== "" ? HC.assess({age}).reason : "Please enter your age (18 to 100) to continue."; return; } }
+  if (step < STEPS.length - 1) { step++; saveDraft(); form(); window.scrollTo(0, 0); return; }
+  const r = HC.assess(answers());
+  if (!r.areas.length && !r.urgent.length && !r.soon.length) { msg.textContent = "Answer a few questions to see your snapshot. Go back and choose some answers."; return; }
+  results(r); window.scrollTo(0, 0);
+}
+
+// ---- results ----
+const list = items => el("ul", {}, items.map(t => el("li", {text: t})));
+function bar(c) {
+  const n = c.good + c.improve + c.attention || 1;
+  return el("div", {class: "sumbar", role: "img", "aria-label": c.good + " going well, " + c.improve + " room to improve, " + c.attention + " needs attention"}, ["good", "improve", "attention"].map(l => el("span", {style: "width:" + c[l] / n * 100 + "%;background:" + COLOR[l]})));
+}
+function bmiGauge(area, r) {
+  const m = /BMI (\d+\.\d)/.exec(area.summary); if (!m) return "";
+  const b = Number(m[1]), sc = HC.bmiScale(b);
+  return el("div", {class: "gauge", role: "img", "aria-label": "BMI " + b + " on a scale from 15 to 35"}, [el("div", {class: "gscale"}, sc.zones.map(z => el("span", {style: "left:" + z.from + "%;width:" + z.width + "%;background:" + COLOR[z.level]}))), el("i", {class: "gmark", style: "left:" + sc.pos + "%"}), el("div", {class: "glabels"}, [el("span", {text: "15"}), el("span", {text: "18.5"}), el("span", {text: "23"}), el("span", {text: "25"}), el("span", {text: "35"})])]);
+}
+async function makePlan(r, msg) {
+  const p = HC.planFrom(r); let tk = ""; try { tk = localStorage.getItem("dina_wtoken") || ""; } catch (e) {}
+  if (!/^[0-9a-f]{32,64}$/.test(tk)) { tk = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""); try { localStorage.setItem("dina_wtoken", tk); } catch (e) {} }
+  const res = await fn("wellness", {token: tk, action: "save", goals: p.goals, minutes: p.minutes, timing: p.timing, level: p.level, routine_id: null, habit_ids: p.habit_ids});
+  if (!res.ok) { msg.className = "msg bad"; msg.textContent = "Couldn't create the plan: " + res.message; return; }
+  store.set("dina_hc_goals", p.goals); location.href = "/healthy";
+}
+function results(r) {
+  root.replaceChildren(); const today = new Date(), prev = hist()[0];
+  root.append(el("div", {class: "printonly"}, [el("h2", {text: "Dincharya Health Check"})]), el("h1", {text: "Your wellness snapshot"}), el("p", {class: "sub", text: today.toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "long", year: "numeric"})}));
+  if (r.urgent.length) root.append(el("div", {class: "alert urgent", role: "alert"}, [el("h2", {text: "Please get medical help now"}), el("p", {text: "You told us about:"}), list(r.urgent), el("p", {}, [el("strong", {text: "Call 112 (India's emergency number) or go to the nearest hospital now."}), " Don't wait for this check or for the symptoms to pass."])]));
+  if (r.soon.length) root.append(el("div", {class: "alert soon"}, [el("h2", {text: "Please see a doctor soon"}), el("p", {text: "You told us about:"}), list(r.soon), el("p", {text: "These can have many causes, and most are treatable. A doctor can check them properly, so please book a visit in the next few days."})]));
+  root.append(el("p", {class: "lead", text: r.headline}), bar(r.counts), el("p", {class: "sub", text: r.counts.good + " of " + r.areas.length + " areas going well · " + r.counts.improve + " room to improve · " + r.counts.attention + " need attention"}));
+  r.notes.forEach(n => root.append(el("p", {class: "hint", text: n})));
+  if (prev && prev.areas) { const c = HC.compare(prev.areas, r), d = new Date(prev.date).toLocaleDateString(undefined, {day: "numeric", month: "short"}), T = id => HC.TITLE[id];
+    if (c.improved.length + c.worse.length + c.same.length) root.append(el("div", {class: "item", style: "--cc:var(--acc)"}, [el("h3", {text: "Since your last check (" + d + ")"}),
+      c.improved.length ? el("p", {text: "⬆️ Better: " + c.improved.map(x => T(x.id) + " (" + WORD[x.from].toLowerCase() + " → " + WORD[x.to].toLowerCase() + ")").join(", ")}) : "", c.worse.length ? el("p", {text: "⬇️ Needs more care: " + c.worse.map(x => T(x.id)).join(", ")}) : "",
+      c.same.length ? el("p", {class: "sub", text: "No change: " + c.same.map(x => T(x.id)).join(", ")}) : ""])); }
+  const mood = r.areas.find(a => a.id === "mood");
+  if (mood && mood.level !== "good") root.append(el("div", {class: "support"}, [el("h3", {text: "You don't have to manage this alone"}), el("p", {text: "If you've been feeling low, talking helps. In India you can call Tele-MANAS, a free mental health helpline, on 14416 (24 hours, 7 days). If you ever feel unsafe or think about harming yourself, call 112 or go to the nearest hospital right away."})]));
+  if (r.priorities.length) { root.append(el("h2", {text: "Start here"}));
+    r.priorities.forEach((id, i) => { const a = r.areas.find(x => x.id === id);
+      root.append(el("div", {class: "item", style: "--cc:" + COLOR[a.level]}, [el("div", {class: "meta", text: (i + 1) + ". " + a.title + " · " + WORD[a.level]}), el("h3", {text: a.summary}), id === "body" ? bmiGauge(a, r) : "", el("p", {text: a.detail}), list(a.tips),
+        a.links.length ? el("div", {class: "acts"}, a.links.map(([h, t]) => el("a", {class: "linkbtn", href: h, text: t}))) : ""])); }); }
+  root.append(el("h2", {text: "All areas"}));
+  const grid = el("div", {class: "hcgrid"});
+  r.areas.forEach(a => grid.append(el("div", {class: "item", style: "--cc:" + COLOR[a.level]}, [el("div", {class: "meta", text: a.title}), el("h3", {text: LABEL[a.level]}), el("p", {text: a.summary}), a.id === "body" && !r.priorities.includes("body") ? bmiGauge(a, r) : ""])));
+  root.append(grid, el("div", {class: "item", style: "--cc:var(--acc)"}, [el("h3", {text: "Routine check-ups"}), el("p", {text: "Ask your doctor which routine checks suit your age and family history, for example blood pressure, blood sugar and cholesterol. Early checks catch problems when they're easiest to treat."})]));
+  const msg = el("p", {class: "msg ok", role: "status"});
+  const remind = () => { const d = new Date(); d.setDate(d.getDate() + 28); downloadText("dincharya-recheck.ics", "text/calendar", icsFor("Dincharya health check", "Time for your 4-week health re-check: " + location.origin + "/healthcheck", iso(d))); msg.className = "msg ok"; msg.textContent = "Reminder file downloaded. Open it to add the re-check to your calendar."; };
+  const save = () => { const h = hist(); h.unshift({date: today.toISOString(), counts: r.counts, areas: Object.fromEntries(r.areas.map(a => [a.id, a.level]))}); store.set("dina_hc", h.slice(0, 10)); msg.className = "msg ok"; msg.textContent = "Saved on this device only."; };
+  root.append(el("div", {class: "row noprint"}, [el("button", {class: "btn", text: "Create my Healthy Living plan", onclick: () => makePlan(r, msg)}), el("button", {class: "btn ghost", text: "Save on this device", onclick: save}),
+    el("button", {class: "btn ghost", text: "Remind me in 4 weeks", onclick: remind}), el("button", {class: "btn ghost", text: "Share summary", onclick: () => shareText("My Dincharya health check", HC.summaryText(r))}),
+    el("button", {class: "btn ghost", text: "Print or save as PDF", onclick: () => window.print()}), el("button", {class: "btn ghost", text: "Start again", onclick: () => { step = 0; saveDraft(); form(); window.scrollTo(0, 0); }})]), msg);
+  if (hist().length) root.append(el("p", {class: "sub noprint"}, ["You have " + hist().length + " saved " + (hist().length === 1 ? "check" : "checks") + " on this device. ", el("button", {type: "button", class: "linkbtn", text: "Delete them and my unfinished answers", onclick: () => { store.del("dina_hc"); store.del("dina_hc_draft"); msg.className = "msg ok"; msg.textContent = "Deleted."; }})]));
+  root.append(el("div", {class: "disc"}, [el("strong", {text: "General wellness information, not medical advice. "}), "These results are a guide based on your answers. They can't diagnose or rule out any condition, and your doctor knows your health best. Sources: ",
+    el("a", {href: "https://www.who.int/news-room/fact-sheets/detail/physical-activity", text: "WHO physical activity", target: "_blank", rel: "noopener"}), ", ", el("a", {href: "https://www.who.int/news-room/fact-sheets/detail/healthy-diet", text: "WHO healthy diet", target: "_blank", rel: "noopener"}), " and ", el("a", {href: "https://www.nin.res.in/", text: "ICMR-NIN", target: "_blank", rel: "noopener"}), "."]));
+}
+form();
+</script>
+<script src="site.js"></script>
+</body></html>
