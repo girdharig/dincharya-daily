@@ -15,7 +15,7 @@ const chips = document.getElementById("chips"), list = document.getElementById("
 function draw() {
   list.replaceChildren();const shown=all.filter(s=>!on.size||on.has(s.culture_id));if(!shown.length)list.append(el("p",{text:"No stories yet."}));
   shown.forEach(s=>list.append(el("article",{class:"item story",style:"--cc:"+COLORS[s.culture_id]},[
-    el("img",{class:"card-art",src:"img/"+(s.art||("s-"+s.culture_id)),alt:"Illustration for "+s.title,loading:"lazy",width:"800",height:"320"}),
+    el("img",{class:"card-art",src:s.art?"img/"+s.art+".svg":"img/s-"+s.culture_id+(["hindu","christian","muslim","buddhist"].includes(s.culture_id)?".jpg":".svg"),alt:"Illustration for "+s.title,loading:"lazy",width:"800",height:"320"}),
     el("div",{class:"meta",text:NAMES[s.culture_id]+(s.source?" · "+s.source:"")}),el("h3",{text:s.title}),el("p",{text:s.body}),
     s.lesson?el("p",{class:"lesson"},[el("strong",{text:"What it teaches: "}),s.lesson]):"",cardActions(s.title,s.body,null,s.art||"s-"+s.culture_id)])));
 }
