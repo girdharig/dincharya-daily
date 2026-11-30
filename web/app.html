@@ -88,6 +88,10 @@ function placeNow() {
 }
 function sunMoonCard() {
   const box = el("div", {class: "item sunmoon", style: "--cc:var(--sun)"});
+  if (!window.Astro || !Array.isArray(window.Astro.CITIES)) {
+    box.append(el("div", {class: "meta", text: "Sun and Moon"}), el("p", {class: "sub", text: "Sunrise and moon details are temporarily unavailable. Your daily traditions and stories are still here."}));
+    return box;
+  }
   const save = c => { try { localStorage.setItem("dina_loc", JSON.stringify(c)); } catch {} draw(); };
   function draw() {
     box.replaceChildren(); const p = placeNow();
