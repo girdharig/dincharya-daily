@@ -1,7 +1,7 @@
 // Service worker: lets Dincharya work offline and install like an app.
 // Bump VERSION when you release changes so phones drop the old copy.
-const VERSION = "dina-2026-12-01";
-const SHELL = ["/", "/app", "/about", "/traditions", "/stories", "/healthy", "/mindful", "/sleep", "/healthcheck", "/healthcheck.js", "/sleepaudio.js", "/faq", "/feedback", "/privacy", "/style.css", "/common.js", "/daily-stories.js", "/astro.js", "/site.js", "/config.js", "/favicon.svg", "/img/hero.svg", "/img/lights.svg", "/img/h-lanterns.svg", "/img/h-river.svg", "/icons/icon-192.png"];
+const VERSION = "dina-phase2-2026-12-01";
+const SHELL = ["/", "/app", "/about", "/traditions", "/stories", "/family", "/healthy", "/mindful", "/sleep", "/healthcheck", "/healthcheck.js", "/sleepaudio.js", "/faq", "/feedback", "/privacy", "/style.css", "/common.js", "/daily-stories.js", "/astro.js", "/site.js", "/config.js", "/favicon.svg", "/img/hero.svg", "/img/lights.svg", "/img/h-lanterns.svg", "/img/h-river.svg", "/icons/icon-192.png"];
 const NEVER_CACHE = /^\/(admin|confirm|unsubscribe|preferences)(\/|$|\.)/;
 
 self.addEventListener("install", e => {
