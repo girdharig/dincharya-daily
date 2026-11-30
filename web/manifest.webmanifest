@@ -1,0 +1,24 @@
+{
+  "name": "Dincharya — your day, your tradition",
+  "short_name": "Dincharya",
+  "description": "Daily traditions, practices and stories.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#EEF0F6",
+  "theme_color": "#1E2340",
+  "icons": [
+    {
+      "purpose": "any",
+      "type": "image/png",
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192"
+    },
+    {
+      "purpose": "any maskable",
+      "type": "image/png",
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512"
+    }
+  ]
+}
