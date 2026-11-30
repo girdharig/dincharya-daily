@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Healthy Living · Dincharya</title>
+<meta name="description" content="A gentle daily wellness routine you can shape around your goals and track on your device.">
+<link rel="canonical" href="https://www.dincharya.co.in/healthy">
+<meta name="theme-color" content="#1E2340"><meta name="robots" content="index,follow">
+</head>
+<body data-page="healthy" data-cta="off">
+<main class="page" id="root" aria-live="polite"><p class="sub">Loading your plan…</p></main>
+<script src="/config.js"></script><script src="/common.js"></script>
+<script>
+const root = document.getElementById("root");
+const HABITS = {
+  a1: ["Walk", "Take a comfortable walk, indoors or outside.", "w-move"],
+  a2: ["Break up sitting", "Stand, stretch or move for a few minutes.", "w-move"],
+  a3: ["Strength", "Try a few chair squats or wall push-ups at your own pace.", "w-yoga"],
+  s1: ["Keep a steady bedtime", "Choose a bedtime that leaves room for enough rest.", "w-sleep"],
+  s2: ["Wind down without screens", "Give yourself a quiet screen-free stretch before bed.", "w-sleep"],
+  e1: ["Add plants to a meal", "Include a vegetable or fruit with one meal.", "w-eat"],
+  e2: ["Choose a nourishing snack", "Choose fruit, nuts or another snack that suits you.", "w-eat"],
+  m1: ["Slow breathing", "Pause for a few calm, comfortable breaths.", "w-mind"],
+  m2: ["Quiet reflection", "Spend a few minutes in meditation, prayer or stillness.", "w-mind"],
+  i2: ["Gentle movement", "Try a few easy stretches or yoga poses.", "w-yoga"]
+};
+const GOALS = {active:"Move a little more",stress:"Make room for calm",sleep:"Support better rest",eating:"Nourish yourself",mindful:"Practice mindfulness",overall:"Build a gentle routine"};
+let token = "";
+try { token = localStorage.getItem("dina_wtoken") || ""; } catch {}
+if (!/^[0-9a-f]{32,64}$/.test(token)) {
+  token = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2,"0")).join("");
+  try { localStorage.setItem("dina_wtoken", token); } catch {}
+}
+const api = (action, body={}) => fn("wellness", {token, action, ...body});
+const today = () => iso(new Date());
+const escDate = d => new Date(d + "T12:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+
+function render(profile, log) {
+  root.replaceChildren();
+  root.append(el("img", {class:"banner",src:"/img/h-walk.svg",alt:"",width:"800",height:"220"}),
+    el("h1", {text:"Healthy Living"}),
+    el("p", {class:"lead",text:"A small, flexible routine for your day. Pick what feels manageable and let consistency grow at your own pace."}));
+  if (!profile) {
+    root.append(el("div", {class:"item",style:"--cc:var(--acc)"}, [
+      el("h2", {text:"Make a plan that fits you"}),
+      el("p", {text:"Take the private Health Check to get a routine shaped around the areas you want to work on. Your answers stay on this device."}),
+      el("a", {class:"btn",href:"/healthcheck",text:"Create my plan"})
+    ]));
+    root.append(el("p", {class:"hint",text:"Your plan and check-offs are linked to a random token stored in this browser. Clearing browser storage removes access to them."}));
+    return;
+  }
+  const goals = (profile.goals || []).map(g => GOALS[g] || g);
+  root.append(el("div", {class:"item",style:"--cc:var(--sun)"}, [
+    el("div", {class:"meta",text:"YOUR ROUTINE"}),
+    el("h2", {text:(profile.minutes || 15) + " minutes · " + ({morning:"Morning",afternoon:"Afternoon",evening:"Evening",flexible:"Whenever it suits"}[profile.timing] || "Flexible")}),
+    el("p", {text:goals.length ? goals.join(" · ") : "A gentle daily routine"}),
+    el("p", {class:"sub",text:"There is no streak to maintain. Skip a day or change the plan whenever you need."}),
+    el("a", {class:"linkbtn",href:"/healthcheck",text:"Update my plan with a new check"})
+  ]));
+  const day = today(), done = new Set((log || []).filter(x => x.day === day).map(x => x.habit_id));
+  const habits = (profile.habit_ids || []).filter(id => HABITS[id]);
+  root.append(el("h2", {text:"Today's small steps · " + escDate(day)}));
+  const list = el("div", {class:"hcgrid"});
+  habits.forEach(id => {
+    const [title,desc,icon] = HABITS[id], checked = done.has(id);
+    const box = el("article", {class:"item habit",style:"--cc:var(--acc)"}, [
+      el("img", {src:"/img/"+icon+".svg",alt:"",width:"42",height:"42"}),
+      el("h3", {text:title}), el("p", {text:desc}),
+      el("button", {type:"button",class:"btn "+(checked?"ghost":""),text:checked?"Done today · undo":"Mark done", "aria-pressed":String(checked)})
+    ]);
+    const button = box.querySelector("button");
+    button.onclick = async () => {
+      button.disabled = true;
+      const next = !button.getAttribute("aria-pressed").includes("true");
+      const result = await api("toggle", {day,habit_id:id,done:next});
+      button.disabled = false;
+      if (!result.ok) return showMessage(result.message, "bad");
+      const updated = (log || []).filter(x => !(x.day === day && x.habit_id === id));
+      if (next) updated.push({day,habit_id:id});
+      render(profile,updated);
+    };
+    list.append(box);
+  });
+  root.append(list);
+  const recent = new Map();
+  (log || []).forEach(x => recent.set(x.day,(recent.get(x.day)||0)+1));
+  const rows = Array.from({length:7},(_,i)=>{
+    const d=new Date(); d.setDate(d.getDate()-i); const key=iso(d);
+    return el("div",{class:"soon-row",style:"--cc:var(--sun)"},[el("b",{text:i===0?"Today":escDate(key)}),el("span",{text:(recent.get(key)||0)+" of "+habits.length+" steps"})]);
+  });
+  root.append(el("h2",{text:"A week at a glance"}),el("div",{class:"item"},rows));
+  const msg=el("p",{class:"msg",role:"status"}); root.append(msg);
+  root.append(el("div",{class:"row"},[
+    el("a",{class:"btn ghost",href:"/mindful",text:"Try Mindful Moments"}),
+    el("a",{class:"btn ghost",href:"/sleep",text:"Open Sleep Sounds"}),
+    el("button",{class:"linkbtn",type:"button",text:"Delete my plan and progress",onclick:async()=>{
+      if(!confirm("Delete your Healthy Living plan and progress? This cannot be undone.")) return;
+      const result=await api("delete");
+      if(result.ok){store.del("dina_hc_goals"); render(null,[]);} else showMessage(result.message,"bad");
+    }})
+  ]));
+  root.append(el("p",{class:"hint",text:"General wellness information only, not medical advice. Your progress is private to this browser token and can be deleted here."}));
+  function showMessage(text,kind){msg.className="msg "+kind;msg.textContent=text;}
+}
+
+(async()=>{
+  if(!configured()){root.replaceChildren(el("h1",{text:"Healthy Living"}),el("p",{class:"msg bad",text:"This site is not connected to its wellness service yet."}));return;}
+  root.replaceChildren(el("p",{class:"sub",text:"Loading your plan…"}));
+  const result=await api("get");
+  if(!result.ok){root.replaceChildren(el("h1",{text:"Healthy Living"}),el("p",{class:"msg bad",text:"We couldn't load your plan. Check your connection and try again."}),el("button",{class:"btn",text:"Try again",onclick:()=>location.reload()}));return;}
+  render(result.profile,result.log||[]);
+})();
+</script>
+<script src="/site.js"></script>
+</body>
+</html>
+
