@@ -88,6 +88,10 @@ function placeNow() {
 }
 function sunMoonCard() {
   const box = el("div", {class: "item sunmoon", style: "--cc:var(--sun)"});
+  if (!window.Astro || !Array.isArray(window.Astro.CITIES)) {
+    box.append(el("div", {class: "meta", text: "Sun and Moon"}), el("p", {class: "sub", text: "Sunrise and moon details are temporarily unavailable. Your daily traditions and stories are still here."}));
+    return box;
+  }
   const save = c => { try { localStorage.setItem("dina_loc", JSON.stringify(c)); } catch {} draw(); };
   function draw() {
     box.replaceChildren(); const p = placeNow();
@@ -147,7 +151,10 @@ async function today(app) {
   } catch (e) {
     let c = null; try { c = JSON.parse(localStorage.getItem("dina_cache") || "null"); } catch {}
     if (c && JSON.stringify(c.cultures) === JSON.stringify(st.cultures)) renderToday(box, d, c.items, c.stories, c.soonRows, "You're offline. Showing what we saved on " + fmt(new Date(c.day + "T00:00")) + ".");
-    else box.replaceChildren(el("p", {class: "msg bad", text: "Couldn't load today's content. Check your connection and reload."}));
+    else {
+      const stories = dailyStoriesFor(st.cultures, day);
+      renderToday(box, d, [], stories, [], "Live calendar data couldn't load. Showing today's stories instead; reconnect to load festivals and practices.");
+    }
   }
   app.append(el("div", {id: "install"}));
   showInstall();
@@ -268,3 +275,4 @@ view();
 </script>
 </body>
 </html>
+
