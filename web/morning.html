@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<title>Morning routine · Dincharya</title>
+<meta name="description" content="A short Ayurvedic morning routine: warm water, tongue, optional oil, a bath, two quiet minutes, then breakfast when you are hungry.">
+<link rel="canonical" href="https://www.dincharya.co.in/morning">
+</head>
+<body data-page="morning">
+<main class="page">
+<h1>Morning</h1>
+<p class="lead">A weekday dinacharya. Do the steps you can. Skip the ones that do not fit today. This is a household routine, not a treatment.</p>
+<ol id="steps"></ol>
+<p class="sub">Oil steps are optional. Skip oil in the mouth if you have a sore. Skip oil in the nose with a cold or nosebleed. Skip a full oil massage with a fever or a skin flare.</p>
+</main>
+<script src="config.js"></script><script src="common.js"></script>
+<script>
+const STEPS = [
+  ["Wake without the phone", "Sit up before you look at a screen. If you can, rise a little before sunrise. A quiet start matters more than a perfect hour."],
+  ["Warm water", "One glass of warm water, sipped. Skip it if a doctor has limited your fluids. It is not a cleanse."],
+  ["Clear the body", "Use the toilet, then wash. Do not strain. Pain, blood, or a sudden change belongs with a doctor."],
+  ["Tongue and teeth", "Scrape the tongue gently from back to front, once or twice, then brush and rinse. Stop if the tongue is sore."],
+  ["Oil in the mouth, if you like", "A spoon of sesame or coconut oil, swished for a minute or two, then spat out and rinsed. Never swallow it."],
+  ["Face and nose", "Splash the face with cool water. If nasya is already your practice, one drop of warm sesame oil in each nostril. New to it? Just wash the face."],
+  ["Oil on the skin, then a bath", "Warm a little sesame oil in your palms. Massage scalp, ears, joints and feet for a few minutes, then bathe. This is abhyanga, scaled to a weekday."],
+  ["Sit for two minutes", "Dressed, sit. Breathe, pray, or repeat a line you already know. Standing in the kitchen counts if you are late."],
+  ["Eat when you are hungry", "Breakfast after hunger, not on the clock. Warm, simple food. Leave the heaviest meal for midday. If you are fasting today, follow that instead."]
+];
+const ol = document.getElementById("steps");
+STEPS.forEach(([t, b], i) => ol.append(el("li", {class: "item"}, [el("h3", {text: (i + 1) + ". " + t}), el("p", {text: b})])));
+</script>
+<script src="site.js"></script>
+</body></html>
