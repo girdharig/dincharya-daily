@@ -15,7 +15,7 @@
 </nav>
 <script src="config.js"></script>
 <script src="common.js"></script>
-<script src="astro.js"></script>
+<script src="astro.js"></script><script src="daily-stories.js"></script>
 <script src="site.js"></script>
 <script>
 const VIEWS = ["today", "cal", "soon", "sub"];
@@ -127,9 +127,7 @@ function renderToday(box, d, items, stories, soonRows, offlineNote) {
   if (!items.length) box.append(el("p", {text: "Nothing listed for today."}));
   items.forEach(i => box.append(card(i.culture_id, i.type, i.title, i.description, null, i.meaning)));
   if (stories.length) box.append(el("h2", {text: "Story for today"}));
-  stories.forEach(s => box.append(el("div", {class: "item story", style: "--cc:var(--sun)"}, [
-    el("img", {class: "card-art", src: "img/s-" + s.culture_id + (["hindu","christian","muslim","buddhist"].includes(s.culture_id) ? ".jpg" : ".svg"), alt: "", loading: "lazy", width: "300", height: "96"}), el("div", {class: "meta", text: NAMES[s.culture_id]}), el("h3", {text: s.title}), el("p", {text: s.body}),
-    s.lesson ? el("p", {class: "lesson"}, [el("strong", {text: "What it teaches: "}), s.lesson]) : "", cardActions(s.title, s.body, null, "s-" + s.culture_id)])));
+  stories.forEach(s=>box.append(el("article",{class:"item story",style:"--cc:"+COLORS[s.culture_id]},[el("img",{class:"card-art",src:"img/"+(s.art||("s-"+s.culture_id)),alt:"Illustration for "+s.title,loading:"lazy",width:"800",height:"320"}),el("div",{class:"meta",text:NAMES[s.culture_id]+(s.source?" · "+s.source:"")}),el("h3",{text:s.title}),el("p",{text:s.body}),s.lesson?el("p",{class:"lesson"},[el("strong",{text:"What it teaches: "}),s.lesson]):"",cardActions(s.title,s.body,null,s.art||"s-"+s.culture_id)])));
   const week = soonRows.filter(r => daysUntil(r.on_date) <= 7);
   if (week.length) {
     box.append(el("h2", {text: "Coming up this week"}));
@@ -143,9 +141,8 @@ async function today(app) {
   app.append(banner("s-" + st.cultures[0]), el("h1", {text: "Today"}), el("p", {class: "date", text: fmt(d)}));
   const box = el("div", {}, [el("p", {class: "sub", text: "Loading…"})]); app.append(box);
   try {
-    const [items, stories, soonRows] = await Promise.all([
-      rpc("today_items", ARGS({p_date: day})), rpc("story_for", ARGS({p_date: day})), rpc("upcoming_items", ARGS({p_from: dayAfter(day), p_days: 45}))]);
-    renderToday(box, d, items, stories, soonRows);
+    const [items,remoteStories,soonRows]=await Promise.all([rpc("today_items",ARGS({p_date:day})),rpc("story_for",ARGS({p_date:day})),rpc("upcoming_items",ARGS({p_from:dayAfter(day),p_days:45}))]);
+    const stories=[...remoteStories,...dailyStoriesFor(st.cultures,day)];renderToday(box,d,items,stories,soonRows);
     try { localStorage.setItem("dina_cache", JSON.stringify({day, cultures: st.cultures, items, stories, soonRows})); } catch {}
   } catch (e) {
     let c = null; try { c = JSON.parse(localStorage.getItem("dina_cache") || "null"); } catch {}
@@ -154,7 +151,7 @@ async function today(app) {
   }
   app.append(el("div", {id: "install"}));
   showInstall();
-  app.append(el("p", {class: "sub", text: "Traditions: " + st.cultures.map(c => NAMES[c]).join(", ")}),
+  app.append(el("div",{class:"item focus-card",style:"--cc:var(--sun)"},[el("div",{class:"meta",text:"MAKE IT A SHARED MOMENT"}),el("h3",{text:"Take today's story to the table"}),el("p",{text:"A short illustrated retelling for a thoughtful pause together."}),el("div",{class:"row"},[el("a",{class:"linkbtn",href:"/family",text:"Family Story Circle"}),el("a",{class:"linkbtn",href:"/stories",text:"Browse stories"})])]),el("p", {class: "sub", text: "Traditions: " + st.cultures.map(c => NAMES[c]).join(", ")}),
     el("div", {class: "row"}, [el("button", {class: "btn", text: "Get this every morning", onclick: () => { st.view = "sub"; view(); }}),
     el("button", {class: "btn ghost", text: "Change traditions", onclick: () => { st.want = "today"; st.view = "pick"; view(); }})]));
 }

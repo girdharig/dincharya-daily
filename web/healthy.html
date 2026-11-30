@@ -37,7 +37,7 @@ const api = (action, body={}) => fn("wellness", {token, action, ...body});
 const today = () => iso(new Date());
 const escDate = d => new Date(d + "T12:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
 
-function render(profile, log) {
+function render(profile, log, localOnly=false) {
   root.replaceChildren();
   root.append(el("img", {class:"banner",src:"/img/h-walk.svg",alt:"",width:"800",height:"220"}),
     el("h1", {text:"Healthy Living"}),
@@ -74,23 +74,22 @@ function render(profile, log) {
     button.onclick = async () => {
       button.disabled = true;
       const next = !button.getAttribute("aria-pressed").includes("true");
-      const result = await api("toggle", {day,habit_id:id,done:next});
-      button.disabled = false;
-      if (!result.ok) return showMessage(result.message, "bad");
-      const updated = (log || []).filter(x => !(x.day === day && x.habit_id === id));
-      if (next) updated.push({day,habit_id:id});
-      render(profile,updated);
+      const updated=(log||[]).filter(x=>!(x.day===day&&x.habit_id===id));if(next)updated.push({day,habit_id:id});
+      try{localStorage.setItem("dina_hc_log",JSON.stringify(updated));}catch{}
+      const result=await api("toggle",{day,habit_id:id,done:next});button.disabled=false;render(profile,updated,!result.ok);
     };
     list.append(box);
   });
   root.append(list);
   const recent = new Map();
   (log || []).forEach(x => recent.set(x.day,(recent.get(x.day)||0)+1));
+  const wl=(log||[]).filter(x=>{const n=Math.floor((Date.now()-Date.parse(x.day+"T00:00:00"))/86400000);return n>=0&&n<7}),days=new Set(wl.map(x=>x.day)).size;
+  const weekly=el("div",{class:"item weekly",style:"--cc:var(--sun)"},[el("div",{class:"meta",text:"YOUR LAST 7 DAYS"}),el("h3",{text:days?days+" "+(days===1?"day":"days")+" with a small step":"A fresh week starts whenever you're ready"}),el("p",{text:wl.length+" steps checked off. Rest days count too."}),el("p",{class:"sub",text:"A reflection, not a streak. Your history stays private on this device."}),el("button",{class:"linkbtn",type:"button",text:"Share my weekly reflection",onclick:()=>shareText("My Dincharya week",days+" days with a small step and "+wl.length+" completed steps this week.")})]);
   const rows = Array.from({length:7},(_,i)=>{
     const d=new Date(); d.setDate(d.getDate()-i); const key=iso(d);
     return el("div",{class:"soon-row",style:"--cc:var(--sun)"},[el("b",{text:i===0?"Today":escDate(key)}),el("span",{text:(recent.get(key)||0)+" of "+habits.length+" steps"})]);
   });
-  root.append(el("h2",{text:"A week at a glance"}),el("div",{class:"item"},rows));
+  root.append(el("h2",{text:"A week at a glance"}),weekly,el("div",{class:"item"},rows));
   const msg=el("p",{class:"msg",role:"status"}); root.append(msg);
   root.append(el("div",{class:"row"},[
     el("a",{class:"btn ghost",href:"/mindful",text:"Try Mindful Moments"}),
@@ -108,9 +107,12 @@ function render(profile, log) {
 (async()=>{
   if(!configured()){root.replaceChildren(el("h1",{text:"Healthy Living"}),el("p",{class:"msg bad",text:"This site is not connected to its wellness service yet."}));return;}
   root.replaceChildren(el("p",{class:"sub",text:"Loading your plan…"}));
+  const cp=(()=>{try{return JSON.parse(localStorage.getItem("dina_hc_profile")||"null")}catch{return null}})();
+  const cl=(()=>{try{const x=JSON.parse(localStorage.getItem("dina_hc_log")||"[]");return Array.isArray(x)?x:[]}catch{return []}})();
   const result=await api("get");
-  if(!result.ok){root.replaceChildren(el("h1",{text:"Healthy Living"}),el("p",{class:"msg bad",text:"We couldn't load your plan. Check your connection and try again."}),el("button",{class:"btn",text:"Try again",onclick:()=>location.reload()}));return;}
-  render(result.profile,result.log||[]);
+  if(!result.ok){render(cp,cl,true);return}
+  if(result.profile){try{localStorage.setItem("dina_hc_profile",JSON.stringify(result.profile));localStorage.setItem("dina_hc_log",JSON.stringify(result.log||[]))}catch{}}
+  render(result.profile||cp,result.profile?(result.log||[]):cl,!result.profile&&!!cp);
 })();
 </script>
 <script src="/site.js"></script>
