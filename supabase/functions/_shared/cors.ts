@@ -15,8 +15,11 @@ export function corsHeaders(req: Request, methods = "GET, POST, OPTIONS"): Recor
     APP_ORIGINS.has(origin) ||
     /^https:\/\/deploy-preview-\d+--dincharya-daily\.netlify\.app$/.test(origin)
   );
+  // Echo only a known origin. A stale APP_URL must never make browsers accept
+  // responses from the wrong host or cause the production site to fail CORS.
+  const allowOrigin = origin ? (allowed ? origin : null) : (APP_ORIGINS.values().next().value || "*");
   return {
-    "Access-Control-Allow-Origin": origin ? (allowed ? origin : "") : (APP_URL || "*"),
+    ...(allowOrigin ? {"Access-Control-Allow-Origin": allowOrigin} : {}),
     "Access-Control-Allow-Headers": "content-type, authorization, apikey",
     "Access-Control-Allow-Methods": methods,
     "Vary": "Origin",

@@ -5,17 +5,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const APP_URL = Deno.env.get("APP_URL") ?? "";
 const FUNCTIONS_URL = Deno.env.get("FUNCTIONS_URL") ?? "https://eyfrpfstkcthxmhfiwpd.supabase.co/functions/v1";
 const FROM = Deno.env.get("FROM_EMAIL") ?? "Dincharya <onboarding@resend.dev>";
-
-const cors = {
-  "Access-Control-Allow-Origin": APP_URL || "*",
-  "Access-Control-Allow-Headers": "content-type, authorization, apikey",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const reply = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const OK = { ok: true, message: "Check your email to confirm your subscription." };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
