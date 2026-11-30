@@ -42,6 +42,7 @@ function render(profile, log, localOnly=false) {
   root.append(el("img", {class:"banner",src:"/img/h-walk.svg",alt:"",width:"800",height:"220"}),
     el("h1", {text:"Healthy Living"}),
     el("p", {class:"lead",text:"A small, flexible routine for your day. Pick what feels manageable and let consistency grow at your own pace."}));
+  if(localOnly)root.append(el("div",{class:"offline",text:"Your routine is available on this device. Sync is temporarily unavailable, so check-offs stay here."}));
   if (!profile) {
     root.append(el("div", {class:"item",style:"--cc:var(--acc)"}, [
       el("h2", {text:"Make a plan that fits you"}),
@@ -107,7 +108,7 @@ function render(profile, log, localOnly=false) {
 (async()=>{
   if(!configured()){root.replaceChildren(el("h1",{text:"Healthy Living"}),el("p",{class:"msg bad",text:"This site is not connected to its wellness service yet."}));return;}
   root.replaceChildren(el("p",{class:"sub",text:"Loading your plan…"}));
-  const cp=(()=>{try{return JSON.parse(localStorage.getItem("dina_hc_profile")||"null")}catch{return null}})();
+  const cp=(()=>{try{const saved=JSON.parse(localStorage.getItem("dina_hc_profile")||"null");if(saved)return saved;const goals=JSON.parse(localStorage.getItem("dina_hc_goals")||"[]");if(!goals.length)return null;const ids=[];if(goals.includes("active"))ids.push("a1","a2","a3");if(goals.includes("sleep"))ids.push("s1","s2");if(goals.includes("eating"))ids.push("e1","e2");if(goals.includes("stress")||goals.includes("mindful"))ids.push("m1","m2");return {goals,minutes:15,timing:"flexible",habit_ids:[...new Set(ids)]}}catch{return null}})();
   const cl=(()=>{try{const x=JSON.parse(localStorage.getItem("dina_hc_log")||"[]");return Array.isArray(x)?x:[]}catch{return []}})();
   const result=await api("get");
   if(!result.ok){render(cp,cl,true);return}
