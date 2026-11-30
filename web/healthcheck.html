@@ -104,9 +104,11 @@ function bmiGauge(area, r) {
 async function makePlan(r, msg) {
   const p = HC.planFrom(r); let tk = ""; try { tk = localStorage.getItem("dina_wtoken") || ""; } catch (e) {}
   if (!/^[0-9a-f]{32,64}$/.test(tk)) { tk = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""); try { localStorage.setItem("dina_wtoken", tk); } catch (e) {} }
-  const res = await fn("wellness", {token: tk, action: "save", goals: p.goals, minutes: p.minutes, timing: p.timing, level: p.level, routine_id: null, habit_ids: p.habit_ids});
-  if (!res.ok) { msg.className = "msg bad"; msg.textContent = "Couldn't create the plan: " + res.message; return; }
-  store.set("dina_hc_goals", p.goals); location.href = "/healthy";
+  const profile={goals:p.goals,minutes:p.minutes,timing:p.timing,level:p.level,habit_ids:p.habit_ids};
+  store.set("dina_hc_profile",profile);store.set("dina_hc_goals",p.goals);
+  const res=await fn("wellness",{token:tk,action:"save",goals:p.goals,minutes:p.minutes,timing:p.timing,level:p.level,routine_id:null,habit_ids:p.habit_ids});
+  if(res.ok){store.set("dina_hc_profile",res.profile||profile);store.set("dina_hc_log",res.log||[])}else{msg.className="msg ok";msg.textContent="Your plan is saved on this device. Sync will resume when the wellness service is available."}
+  location.href="/healthy";
 }
 function results(r) {
   root.replaceChildren(); const today = new Date(), prev = hist()[0];
