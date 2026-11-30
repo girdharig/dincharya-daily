@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Sleep Sounds · Dincharya</title>
+<meta name="description" content="Play gentle rain, ocean or tanpura sounds made on your device, with an optional sleep timer.">
+<link rel="canonical" href="https://www.dincharya.co.in/sleep"><meta name="theme-color" content="#1E2340">
+</head>
+<body data-page="sleep" data-cta="off">
+<main class="page" id="root">
+<img class="banner" src="/img/h-sleep.svg" alt="" width="800" height="220">
+<h1>Sleep Sounds</h1>
+<p class="lead">A soft soundscape to help you settle. The sounds are generated on your device; nothing is streamed or recorded.</p>
+<section class="item" style="--cc:var(--sun)" aria-labelledby="sound-title">
+  <h2 id="sound-title">Choose your sounds</h2>
+  <div class="chips" role="group" aria-label="Sound choices">
+    <button type="button" class="chip" data-sound="rain" aria-pressed="true">Rain</button>
+    <button type="button" class="chip" data-sound="ocean" aria-pressed="false">Ocean waves</button>
+    <button type="button" class="chip" data-sound="drone" aria-pressed="false">Tanpura drone</button>
+  </div>
+  <label for="volume">Volume <span id="volume-value">25%</span></label>
+  <input id="volume" type="range" min="0" max="60" value="25">
+  <label for="timer">Sleep timer</label>
+  <select id="timer"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="480">All night · 8 hours</option></select>
+  <p id="clock" class="sub" aria-live="polite">Ready when you are.</p>
+  <button id="play" type="button" class="btn">Play sounds</button>
+  <button id="stop" type="button" class="btn ghost" hidden>Stop</button>
+</section>
+<p class="hint">Keep the volume low. Your device may use more battery during playback; plug it in for the all-night timer. Use sounds at a level that lets you hear important alerts.</p>
+<p class="msg" id="message" role="status"></p>
+<div class="row"><a class="btn ghost" href="/healthy">Back to Healthy Living</a><a class="btn ghost" href="/mindful">Mindful Moments</a></div>
+</main>
+<script src="/config.js"></script><script src="/common.js"></script>
+<script>
+const choices=[...document.querySelectorAll("[data-sound]")], volume=document.getElementById("volume"), volumeValue=document.getElementById("volume-value"), timer=document.getElementById("timer"), clock=document.getElementById("clock"), play=document.getElementById("play"), stop=document.getElementById("stop"), message=document.getElementById("message");
+let context=null, master=null, nodes=[], timerId=0, fadeId=0, endAt=0, tickId=0;
+function say(text,kind=""){message.className="msg "+kind;message.textContent=text;}
+function selected(){return choices.filter(b=>b.getAttribute("aria-pressed")==="true").map(b=>b.dataset.sound);}
+choices.forEach(b=>b.onclick=()=>{const on=b.getAttribute("aria-pressed")==="true";if(!on&&selected().length>=3)return say("Choose up to three sounds.","bad");b.setAttribute("aria-pressed",String(!on));});
+volume.oninput=()=>{volumeValue.textContent=volume.value+"%";if(master&&context){const target=Number(volume.value)/100;master.gain.setTargetAtTime(target,context.currentTime,.15);}};
+function noiseSource(){const size=context.sampleRate*3, buffer=context.createBuffer(1,size,context.sampleRate), data=buffer.getChannelData(0);for(let i=0;i<size;i++)data[i]=Math.random()*2-1;const src=context.createBufferSource();src.buffer=buffer;src.loop=true;return src;}
+function connect(node){const gain=context.createGain();gain.gain.value=.55;node.connect(gain);gain.connect(master);nodes.push(node,gain);node.start();}
+function addRain(){const src=noiseSource(),low=context.createBiquadFilter(),high=context.createBiquadFilter();low.type="lowpass";low.frequency.value=6500;high.type="highpass";high.frequency.value=500;src.connect(high);high.connect(low);connect(low);}
+function addOcean(){const src=noiseSource(),filter=context.createBiquadFilter(),gain=context.createGain(),lfo=context.createOscillator(),depth=context.createGain();filter.type="lowpass";filter.frequency.value=900;src.connect(filter);filter.connect(gain);gain.gain.value=.5;lfo.frequency.value=.075;depth.gain.value=.35;lfo.connect(depth);depth.connect(gain.gain);gain.connect(master);nodes.push(src,filter,gain,lfo,depth);src.start();lfo.start();}
+function addDrone(){[110,164.81,220,329.63].forEach((hz,i)=>{const osc=context.createOscillator(),gain=context.createGain();osc.type="sine";osc.frequency.value=hz;gain.gain.value=[.12,.06,.045,.025][i];osc.connect(gain);gain.connect(master);nodes.push(osc,gain);osc.start();});}
+function stopNow(faded=false){clearTimeout(timerId);clearInterval(tickId);clearInterval(fadeId);timerId=fadeId=tickId=0;if(master&&context&&!faded){master.gain.setTargetAtTime(0,context.currentTime,.08);setTimeout(()=>{nodes.forEach(n=>{try{n.stop?.();n.disconnect?.();}catch{}});nodes=[];},350);}else{nodes.forEach(n=>{try{n.stop?.();n.disconnect?.();}catch{}});nodes=[];}master=null;play.hidden=false;stop.hidden=true;clock.textContent="Ready when you are.";}
+function start(){const sounds=selected();if(!sounds.length)return say("Choose at least one sound first.","bad");try{context=context||new(window.AudioContext||window.webkitAudioContext)();context.resume();master=context.createGain();master.gain.value=Number(volume.value)/100;master.connect(context.destination);sounds.forEach(s=>({rain:addRain,ocean:addOcean,drone:addDrone}[s])());const mins=Number(timer.value);endAt=Date.now()+mins*60000;play.hidden=true;stop.hidden=false;say("Sounds are playing on this device.","ok");const update=()=>{const left=Math.max(0,endAt-Date.now());clock.textContent=left?Math.floor(left/60000)+":"+String(Math.ceil(left/1000)%60).padStart(2,"0")+" remaining":"Fading out…";};update();tickId=setInterval(update,1000);const fadeMs=Math.min(30000,mins*60000);timerId=setTimeout(()=>{const t=context.currentTime;master.gain.setTargetAtTime(0,t,fadeMs/9000);fadeId=setTimeout(()=>{stopNow(true);clock.textContent="Timer complete. Rest well.";say("The sound has faded out.","ok");},fadeMs);},mins*60000-fadeMs);}catch(e){stopNow(true);say("Audio couldn't start in this browser. Try another browser or device.","bad");}}
+play.onclick=start;stop.onclick=()=>{stopNow();say("Playback stopped.");};
+window.addEventListener("pagehide",()=>stopNow(true));
+</script>
+<script src="/site.js"></script>
+</body>
+</html>
+
