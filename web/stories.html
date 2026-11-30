@@ -17,7 +17,7 @@ function draw() {
   shown.forEach(s=>list.append(el("article",{class:"item story",style:"--cc:"+COLORS[s.culture_id]},[
     el("img",{class:"card-art",src:s.art?"img/"+s.art+".svg":"img/s-"+s.culture_id+(["hindu","christian","muslim","buddhist"].includes(s.culture_id)?".jpg":".svg"),alt:"Illustration for "+s.title,loading:"lazy",width:"800",height:"320"}),
     el("div",{class:"meta",text:NAMES[s.culture_id]+(s.source?" · "+s.source:"")}),el("h3",{text:s.title}),el("p",{text:s.body}),
-    s.lesson?el("p",{class:"lesson"},[el("strong",{text:"What it teaches: "}),s.lesson]):"",cardActions(s.title,s.body,null,s.art||"s-"+s.culture_id)])));
+    s.lesson?el("p",{class:"lesson"},[el("strong",{text:"What it teaches: "}),s.lesson]):"",el("div",{class:"acts"},[storyAudioButton(s.title,s.body),cardActions(s.title,s.body,null,s.art||"s-"+s.culture_id)])])));
 }
 all=(window.DINCHARYA_STORIES||[]).slice();draw();Object.keys(NAMES).forEach(k => {
   const b = el("button", {type: "button", class: "chip", style: "--cc:" + COLORS[k], "aria-pressed": "false"}, [el("i"), NAMES[k]]);
@@ -27,3 +27,4 @@ all=(window.DINCHARYA_STORIES||[]).slice();draw();Object.keys(NAMES).forEach(k =
 rest("stories?select=culture_id,title,body,lesson&reviewed=eq.true&order=culture_id.asc,title.asc").then(r=>{const c=window.DINCHARYA_STORIES||[],k=new Set(c.map(s=>s.culture_id+"|"+s.title));all=[...c,...r.filter(s=>!k.has(s.culture_id+"|"+s.title))];draw()}).catch(()=>{all=(window.DINCHARYA_STORIES||[]).slice();draw()});
 </script>
 <script src="site.js"></script></body></html>
+
