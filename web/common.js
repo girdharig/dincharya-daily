@@ -51,6 +51,22 @@ async function fn(name, body) {
   } catch { return {ok: false, message: "Can't reach the server. Check your connection and try again."}; }
 }
 function tr(s) { return (I18N[LANG] && I18N[LANG][s]) || s; }
+function storyAudioButton(title, body) {
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return "";
+  const button = el("button", {type: "button", class: "linkbtn", text: "Listen"});
+  let utterance = null;
+  const reset = () => { button.dataset.playing = "false"; button.textContent = tr("Listen"); };
+  button.onclick = () => {
+    if (button.dataset.playing === "true") { speechSynthesis.cancel(); reset(); return; }
+    speechSynthesis.cancel();
+    utterance = new SpeechSynthesisUtterance(title + ". " + body);
+    utterance.lang = LANG === "hi" ? "hi-IN" : "en-IN";
+    utterance.onend = reset; utterance.onerror = reset;
+    button.dataset.playing = "true"; button.textContent = tr("Stop reading");
+    speechSynthesis.speak(utterance);
+  };
+  return button;
+}
 function el(t, a = {}, kids = []) {
   const e = document.createElement(t);
   for (const k in a) { if (a[k] == null) continue; if (k === "class") e.className = a[k]; else if (k === "text") e.textContent = tr(a[k]);
@@ -163,3 +179,4 @@ function tgConnect(mount, link, status) {
     el("a", {class: "btn", href: link, target: "_blank", rel: "noopener", text: "Open Telegram"}),
     el("p", {class: "hint", text: "Already pressed Start? You're all set."}));
 }
+
