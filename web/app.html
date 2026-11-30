@@ -147,7 +147,10 @@ async function today(app) {
   } catch (e) {
     let c = null; try { c = JSON.parse(localStorage.getItem("dina_cache") || "null"); } catch {}
     if (c && JSON.stringify(c.cultures) === JSON.stringify(st.cultures)) renderToday(box, d, c.items, c.stories, c.soonRows, "You're offline. Showing what we saved on " + fmt(new Date(c.day + "T00:00")) + ".");
-    else box.replaceChildren(el("p", {class: "msg bad", text: "Couldn't load today's content. Check your connection and reload."}));
+    else {
+      const stories = dailyStoriesFor(st.cultures, day);
+      renderToday(box, d, [], stories, [], "Live calendar data couldn't load. Showing today's stories instead; reconnect to load festivals and practices.");
+    }
   }
   app.append(el("div", {id: "install"}));
   showInstall();
@@ -268,3 +271,4 @@ view();
 </script>
 </body>
 </html>
+
