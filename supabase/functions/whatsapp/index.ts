@@ -2,6 +2,7 @@
 // POST { token, action: "send_code" | "verify", code? }  (token = manage token from the emails)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendTemplate, waConfigured, TPL_OTP } from "./wa.ts";
+import { corsHeaders } from "../_shared/cors.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const APP_URL = Deno.env.get("APP_URL") ?? "";
@@ -20,6 +21,9 @@ async function hash(code: string, id: string) {
 }
 
 Deno.serve(async (req) => {
+  const cors = corsHeaders(req, "POST, OPTIONS");
+  const reply = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply({ ok: false }, 405);
   let b: any;

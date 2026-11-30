@@ -14,6 +14,7 @@
 //   show(r.ok ? "You're subscribed." : "This link is invalid or has expired.");
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "../_shared/cors.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -37,6 +38,9 @@ async function getToken(req: Request) {
 }
 
 Deno.serve(async (req) => {
+  const cors = corsHeaders(req, "GET, POST, OPTIONS");
+  const reply = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const token = await getToken(req);
 

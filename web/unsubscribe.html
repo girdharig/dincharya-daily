@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Unsubscribe · Dincharya</title>
+</head>
+<body data-page="unsubscribe" data-cta="off">
+<main class="page" id="app">
+<img class="banner" src="/img/h-river.svg" alt="" width="800" height="220">
+<h1>Unsubscribe</h1>
+<p class="sub">Use the button below to stop your daily digest.</p>
+<button id="unsubscribe" class="btn" type="button">Unsubscribe me</button>
+<p id="status" class="msg" role="status"></p>
+</main>
+<script src="/config.js"></script><script src="/common.js"></script><script src="/site.js"></script>
+<script>
+const token = new URLSearchParams(location.search).get("token") || "";
+const button = document.getElementById("unsubscribe"), status = document.getElementById("status");
+const valid = /^[0-9a-f-]{36}$/i.test(token);
+if (!valid) { button.disabled = true; status.className="msg bad"; status.textContent="This link is incomplete or invalid."; }
+button.onclick = async () => {
+  button.disabled = true; status.className="msg"; status.textContent="Unsubscribing…";
+  const result = await fn("unsubscribe",{token});
+  status.className="msg "+(result.ok?"ok":"bad"); status.textContent=result.message;
+  if (result.ok) { button.hidden=true; document.getElementById("app").append(el("a",{class:"linkbtn",href:"/",text:"Return to Dincharya"})); }
+  else button.disabled=false;
+};
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@
 // GET  ?token=...                                     -> redirect to the app page
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "../_shared/cors.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -33,6 +34,9 @@ function validTimezone(tz: string) {
 }
 
 Deno.serve(async (req) => {
+  const cors = corsHeaders(req, "GET, POST, OPTIONS");
+  const reply = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
   if (req.method === "GET") {
