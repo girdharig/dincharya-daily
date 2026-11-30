@@ -11,3 +11,12 @@
   Cache-Control: public, max-age=86400
 /img/*
   Cache-Control: public, max-age=86400
+
+/confirm
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+/unsubscribe
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer

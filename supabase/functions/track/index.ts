@@ -2,6 +2,7 @@
 // The visitor id is a daily-rotating hash, so people can't be followed across days.
 // POST (text/plain JSON) { path, ref?, tz? }
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "../_shared/cors.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const APP_URL = Deno.env.get("APP_URL") ?? "";
@@ -20,6 +21,7 @@ async function sha(s: string) {
 }
 
 Deno.serve(async (req) => {
+  const cors = corsHeaders(req, "POST, OPTIONS");
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return new Response(null, { status: 405, headers: cors });
   const ua = req.headers.get("user-agent") ?? "";

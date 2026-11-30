@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Confirm your subscription · Dincharya</title>
+</head>
+<body data-page="confirm" data-cta="off">
+<main class="page" id="app"><h1>Confirm your subscription</h1><p class="sub">Checking your link…</p></main>
+<script src="/config.js"></script><script src="/common.js"></script><script src="/site.js"></script>
+<script>
+const app = document.getElementById("app");
+const token = new URLSearchParams(location.search).get("token") || "";
+function message(text, kind="sub") { return el("p", {class:kind,text}); }
+async function load() {
+  if (!/^[0-9a-f-]{36}$/i.test(token)) {
+    app.replaceChildren(el("h1",{text:"Confirm your subscription"}),message("This link is incomplete or invalid.","msg bad"));
+    return;
+  }
+  const result = await fn("confirm",{token});
+  if (!result.ok) {
+    app.replaceChildren(el("h1",{text:"Confirmation needed"}),message(result.message || "This link could not be confirmed.","msg bad"),
+      el("a",{class:"linkbtn",href:"/app?view=sub",text:"Subscribe again"}));
+    return;
+  }
+  app.replaceChildren(el("h1",{text:"You're subscribed"}),message("Your daily digest is ready. You can update or stop it at any time."),
+    el("a",{class:"btn",href:"/app",text:"Open Dincharya"}));
+  const manage = result.manage_token;
+  if (result.whatsapp_status === "pending" && result.phone_masked) {
+    const wa = el("div"); app.append(wa); waVerify(manage,wa,result.phone_masked,load);
+  } else if (result.whatsapp_status === "active") {
+    app.append(message("WhatsApp is connected.","msg ok"));
+  }
+  const prefs = await fn("preferences",{token:manage,action:"get"});
+  if (prefs.ok && prefs.subscriber) {
+    const tg = el("div"); app.append(tg);
+    tgConnect(tg,prefs.subscriber.telegram_link,prefs.subscriber.telegram_status);
+    app.append(el("a",{class:"linkbtn",href:"/preferences?token="+encodeURIComponent(manage),text:"Manage preferences"}));
+  }
+}
+load();
+</script>
+</body>
+</html>

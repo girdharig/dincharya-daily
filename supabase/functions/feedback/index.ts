@@ -1,6 +1,7 @@
 // feedback: public form endpoint for feedback, suggestions, issues and complaints.
 // POST { kind, message, name?, email?, page?, website? }
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "../_shared/cors.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const APP_URL = Deno.env.get("APP_URL") ?? "";
@@ -20,6 +21,9 @@ async function sha(s: string) {
 }
 
 Deno.serve(async (req) => {
+  const cors = corsHeaders(req, "POST, OPTIONS");
+  const reply = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply({ ok: false, message: "Method not allowed." }, 405);
   let b: any;
