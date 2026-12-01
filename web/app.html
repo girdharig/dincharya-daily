@@ -158,7 +158,7 @@ function dailyRoutine(day, items, stories, offlineNote) {
   const progress = el("p", {class: "routine-progress", role: "status"});
   const updateProgress = () => { progress.textContent = checked.filter(Boolean).length + " of " + steps.length + " steps complete"; };
   const rows = steps.map((step, index) => {
-    const input = el("input", {type: "checkbox", checked: String(Boolean(checked[index]))});
+    const input = el("input", {type: "checkbox"}); input.checked = Boolean(checked[index]);
     input.onchange = () => { checked[index] = input.checked; try { localStorage.setItem(key, JSON.stringify(checked)); } catch {} updateProgress(); };
     return el("label", {class: "routine-step"}, [input, el("span", {}, [el("strong", {text: step.title}), el("span", {text: step.detail})])]);
   });
