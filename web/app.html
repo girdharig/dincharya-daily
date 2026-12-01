@@ -37,12 +37,18 @@ function artFor(c, type, title) {
   return "s-" + c;
 }
 function card(c, type, title, text, date, meaning) {
+  const category = displayType({type, title});
   return el("div", {class: "item", style: "--cc:" + COLORS[c]}, [
-    type === "festival" || type === "fast" ? el("img", {class: "card-art", src: "img/" + artFor(c, type, title) + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}) : "",
-    el("div", {class: "meta", text: NAMES[c] + " · " + (TYPES[type] || type)}), el("h3", {text: title}), el("p", {text}),
+    category === "festival" || category === "fast" ? el("img", {class: "card-art", src: "img/" + artFor(c, category, title) + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}) : "",
+    el("div", {class: "meta", text: NAMES[c] + " · " + (TYPES[category] || category)}), el("h3", {text: title}), el("p", {text}),
     meaning ? el("details", {class: "why"}, [el("summary", {text: "Why it matters"}), el("p", {text: meaning})]) : "",
-    cardActions(title, text, date, artFor(c, type, title))]);
+    cardActions(title, text, date, artFor(c, category, title))]);
 }
+function displayType(item) {
+  if (item.type === "ritual" && /\b(jayanti|panchami|purnima|amavasya|sankranti|janmashtami|navratri|diwali|holi|shivratri|ekadashi|utsav|jayanti)\b/i.test(item.title)) return "festival";
+  return item.type;
+}
+const isDatedObservance = item => displayType(item) === "festival" || displayType(item) === "fast";
 const banner = src => el("img", {class: "app-banner", src: "img/" + src + ".svg", alt: "", width: "600", height: "118"});
 function view() {
   const app = document.getElementById("app"); app.replaceChildren();
@@ -128,8 +134,8 @@ function renderToday(box, d, items, stories, soonRows, offlineNote) {
   if (offlineNote) box.append(el("div", {class: "offline", text: offlineNote}));
   box.append(dayOverview(items, stories, soonRows));
   box.append(dailyRoutine(iso(d), items, stories, offlineNote));
-  const observances = items.filter(i => i.type === "festival" || i.type === "fast");
-  const practices = items.filter(i => i.type !== "festival" && i.type !== "fast");
+  const observances = items.filter(isDatedObservance);
+  const practices = items.filter(i => !isDatedObservance(i));
   box.append(sectionTitle("Festivals and fasts today", observances.length ? observances.length + " " + tr(observances.length === 1 ? "observance" : "observances") : "A quiet day in your selected traditions"), el("div", {id: "today-observances", class: "today-cards"}));
   const obsBox = box.lastChild;
   if (!observances.length) obsBox.append(el("p", {class: "empty-state", text: offlineNote ? "Reconnect to check today's festivals and fasts." : "No festival or fast is listed today for your selected traditions. Check the upcoming dates below."}));
@@ -149,7 +155,7 @@ function renderToday(box, d, items, stories, soonRows, offlineNote) {
       el("div", {class: "acts"}, [storyAudioButton(s.title, s.body), ...Array.from(cardActions(s.title, s.body, null, s.art || "s-" + s.culture_id).children)])
     ])));
   }
-  const upcoming = soonRows.filter(r => (r.type === "festival" || r.type === "fast") && daysUntil(r.on_date) >= 1 && daysUntil(r.on_date) <= 45);
+  const upcoming = soonRows.filter(r => isDatedObservance(r) && daysUntil(r.on_date) >= 1 && daysUntil(r.on_date) <= 45);
   box.append(sectionTitle("Upcoming fasts and festivals", "The next 45 days"), el("div", {id: "upcoming-observances", class: "upcoming-list"}));
   const upcomingBox = box.lastChild;
   if (!upcoming.length) upcomingBox.append(el("p", {class: "empty-state", text: "No upcoming fasts or festivals are listed yet. Check the calendar for more dates."}));
@@ -162,8 +168,8 @@ function sectionTitle(title, note) {
 }
 function dayOverview(items, stories, soonRows) {
   const hour = new Date().getHours(), greeting = tr(hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening");
-  const count = items.filter(i => i.type === "festival" || i.type === "fast").length;
-  const next = soonRows.find(r => (r.type === "festival" || r.type === "fast") && daysUntil(r.on_date) > 0);
+  const count = items.filter(isDatedObservance).length;
+  const next = soonRows.find(r => isDatedObservance(r) && daysUntil(r.on_date) > 0);
   return el("section", {class: "day-overview"}, [
     el("div", {class: "day-overview-copy"}, [el("div", {class: "eyebrow", text: greeting + " · " + st.cultures.map(c => NAMES[c]).join(" + ")}), el("h2", {text: "Make room for what matters today."}), el("p", {text: "A simple plan, the observances your traditions mark, and a story to reflect on."})]),
     el("div", {class: "day-stats", "aria-label": "Today's overview"}, [
@@ -177,20 +183,20 @@ function dayOverview(items, stories, soonRows) {
   ]);
 }
 function upcomingCard(r) {
-  const n = daysUntil(r.on_date), date = new Date(r.on_date + "T00:00");
+  const n = daysUntil(r.on_date), date = new Date(r.on_date + "T00:00"), category = displayType(r);
   return el("article", {class: "item upcoming-card", style: "--cc:" + COLORS[r.culture_id]}, [
-    el("img", {class: "card-art", src: "img/" + artFor(r.culture_id, r.type, r.title) + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}),
+    el("img", {class: "card-art", src: "img/" + artFor(r.culture_id, category, r.title) + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}),
     el("div", {class: "upcoming-date"}, [el("strong", {text: date.toLocaleDateString(undefined, {day: "numeric", month: "short"})}), el("span", {text: n === 1 ? tr("Tomorrow") : tr("In") + " " + n + " " + tr("days")})]),
-    el("div", {class: "meta", text: NAMES[r.culture_id] + " · " + (TYPES[r.type] || r.type)}), el("h3", {text: r.title}),
+    el("div", {class: "meta", text: NAMES[r.culture_id] + " · " + (TYPES[category] || category)}), el("h3", {text: r.title}),
     r.description ? el("p", {text: r.description}) : "", r.meaning ? el("details", {class: "why"}, [el("summary", {text: "Why it matters"}), el("p", {text: r.meaning})]) : ""
   ]);
 }
 function dailyRoutine(day, items, stories, offlineNote) {
-  const featured = items.find(i => i.type === "festival" || i.type === "fast") || items[0], story = stories[0];
+  const featured = items.find(isDatedObservance) || items[0], story = stories[0];
   const steps = [
     {title: "Start with a quiet moment", detail: "Take one minute to breathe, set an intention, and ease into the day."},
     featured
-      ? {title: "Learn about today's " + (TYPES[featured.type] || "observance").toLowerCase(), detail: featured.title + ". " + featured.description}
+      ? {title: "Learn about today's " + (TYPES[displayType(featured)] || "observance").toLowerCase(), detail: featured.title + ". " + featured.description}
       : {title: "Check today's observances", detail: offlineNote ? "Reconnect to load today's festivals, fasts and practices." : "No festival or fast is listed today. You can still explore the upcoming dates below."},
     story
       ? {title: "Reflect on a traditional story", detail: story.title + (story.lesson ? " · " + story.lesson : " · Find the story below.") + tr(" Carry one thought with you today.")}
