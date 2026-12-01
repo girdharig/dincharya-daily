@@ -34,7 +34,7 @@
   }
   function updateTraditionLabels() {
     const names = cultures.map(c => NAMES[c]).join(", ");
-    currentText.textContent = names ? "Showing today for " + names + ". This choice is saved on this device." : "Choose the traditions you want to see on this device.";
+    currentText.textContent = names ? tr("Showing today for") + " " + names + tr(". This choice is saved on this device.") : tr("Choose the traditions you want to see on this device.");
     firstPanel.hidden = Boolean(cultures.length);
     editor.open = !cultures.length;
   }
@@ -78,7 +78,7 @@
     const n = dayCount(row.on_date), date = new Date(row.on_date + "T00:00"), category = datedType(row);
     return el("article", {class: "item upcoming-card", style: "--cc:" + COLORS[row.culture_id]}, [
       el("img", {class: "card-art", src: "img/" + artFor(row.culture_id, category, row.title) + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}),
-      el("div", {class: "upcoming-date"}, [el("strong", {text: date.toLocaleDateString(undefined, {day: "numeric", month: "short"})}), el("span", {text: n === 1 ? tr("Tomorrow") : "In " + n + " days"})]),
+      el("div", {class: "upcoming-date"}, [el("strong", {text: date.toLocaleDateString(LOCALE, {day: "numeric", month: "short"})}), el("span", {text: n === 1 ? tr("Tomorrow") : tr("In") + " " + n + " " + tr("days")})]),
       el("div", {class: "meta", text: NAMES[row.culture_id] + " · " + (TYPES[category] || category)}), el("h3", {text: row.title}), row.description ? el("p", {text: row.description}) : ""
     ]);
   }
@@ -86,17 +86,17 @@
     personal.replaceChildren();
     const label = cultures.map(c => NAMES[c]).join(" + ");
     personal.append(el("section", {class: "home-day"}, [
-      el("div", {class: "home-day-header"}, [el("div", {}, [el("p", {class: "eyebrow", text: "YOUR PERSONAL DAILY GUIDE"}), el("h2", {text: "Today, for " + label}), el("p", {class: "date", text: fmt(new Date())})]), el("a", {class: "linkbtn", href: "/app?view=today", text: "Open my daily plan"})]),
+      el("div", {class: "home-day-header"}, [el("div", {}, [el("p", {class: "eyebrow", text: "YOUR PERSONAL DAILY GUIDE"}), el("h2", {text: tr("Today, for") + " " + label}), el("p", {class: "date", text: fmt(new Date())})]), el("a", {class: "linkbtn", href: "/app?view=today", text: "Open my daily plan"})]),
       offline ? el("p", {class: "offline", text: "You're offline. Showing saved stories and today's local suggestions; reconnect for live festival and calendar details."}) : ""
     ]));
     const observances = items.filter(isFestivalOrFast), rituals = items.filter(i => !isFestivalOrFast(i));
-    personal.append(heading("Festivals and fasts today", observances.length ? observances.length + (observances.length === 1 ? " observance" : " observances") : "No festival or fast is listed today for your selected traditions."));
+    personal.append(heading("Festivals and fasts today", observances.length ? observances.length + " " + tr("observances") : "No festival or fast is listed today for your selected traditions."));
     if (observances.length) {
       const grid = el("div", {class: "today-cards"}, observances.map(eventCard)); personal.append(grid);
     }
     personal.append(heading("Rituals and practices for today", rituals.length ? "A small way to bring your tradition into the day." : "No daily ritual or practice is listed today."));
     if (rituals.length) personal.append(el("div", {class: "today-cards"}, rituals.map(eventCard)));
-    personal.append(heading("A story from your tradition", stories.length ? stories.length + (stories.length === 1 ? " story for today" : " stories for today") : "A short reflection to carry into the day."));
+    personal.append(heading("A story from your tradition", stories.length ? tr("Today's stories") + ": " + stories.length : "A short reflection to carry into the day."));
     if (stories.length) personal.append(el("div", {class: "story-list"}, stories.slice(0, 4).map(storyCard)));
     const upcomingRows = upcoming.filter(r => isFestivalOrFast(r) && dayCount(r.on_date) > 0 && dayCount(r.on_date) <= 45).slice(0, 4);
     personal.append(heading("Coming up in your traditions", "Upcoming fasts and festivals · next 45 days"));
