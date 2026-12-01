@@ -122,7 +122,7 @@ function sunMoonCard() {
 }
 function feedPanel() {
   const feed = CFG.FUNCTIONS_URL + "/calendar?c=" + st.cultures.join(",") + (LANG !== "en" ? "&lang=" + LANG : ""), webcal = feed.replace(/^https?:/, "webcal:");
-  const copy = el("button", {class: "linkbtn", type: "button", text: "Copy link", onclick: async e => { try { await navigator.clipboard.writeText(feed); e.target.textContent = "Copied"; } catch { e.target.textContent = "Copy not available"; } }});
+  const copy = el("button", {class: "linkbtn", type: "button", text: "Copy link", onclick: async e => { try { await navigator.clipboard.writeText(feed); e.target.textContent = tr("Copied"); } catch { e.target.textContent = tr("Copy not available"); } }});
   return el("div", {class: "item", style: "--cc:var(--acc)"}, [el("h3", {text: "Add these to your calendar"}),
     el("p", {text: "A live calendar of festivals and fasts for your traditions. It updates by itself when we add more."}),
     el("div", {class: "acts"}, [el("a", {class: "linkbtn", href: "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(webcal), target: "_blank", rel: "noopener", text: "Google Calendar"}),
@@ -186,7 +186,7 @@ function upcomingCard(r) {
   const n = daysUntil(r.on_date), date = new Date(r.on_date + "T00:00"), category = displayType(r);
   return el("article", {class: "item upcoming-card", style: "--cc:" + COLORS[r.culture_id]}, [
     el("img", {class: "card-art", src: "img/" + artFor(r.culture_id, category, r.title) + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}),
-    el("div", {class: "upcoming-date"}, [el("strong", {text: date.toLocaleDateString(undefined, {day: "numeric", month: "short"})}), el("span", {text: n === 1 ? tr("Tomorrow") : tr("In") + " " + n + " " + tr("days")})]),
+    el("div", {class: "upcoming-date"}, [el("strong", {text: date.toLocaleDateString(LOCALE, {day: "numeric", month: "short"})}), el("span", {text: n === 1 ? tr("Tomorrow") : tr("In") + " " + n + " " + tr("days")})]),
     el("div", {class: "meta", text: NAMES[r.culture_id] + " · " + (TYPES[category] || category)}), el("h3", {text: r.title}),
     r.description ? el("p", {text: r.description}) : "", r.meaning ? el("details", {class: "why"}, [el("summary", {text: "Why it matters"}), el("p", {text: r.meaning})]) : ""
   ]);
@@ -206,7 +206,7 @@ function dailyRoutine(day, items, stories, offlineNote) {
   let checked = [];
   try { const saved = JSON.parse(localStorage.getItem(key) || "[]"); if (Array.isArray(saved)) checked = saved; } catch {}
   const progress = el("p", {class: "routine-progress", role: "status"});
-  const updateProgress = () => { progress.textContent = checked.filter(Boolean).length + " of " + steps.length + " steps complete"; };
+  const updateProgress = () => { progress.textContent = checked.filter(Boolean).length + " " + tr("of") + " " + steps.length + " " + tr("steps complete"); };
   const rows = steps.map((step, index) => {
     const input = el("input", {type: "checkbox"}); input.checked = Boolean(checked[index]);
     input.onchange = () => { checked[index] = input.checked; try { localStorage.setItem(key, JSON.stringify(checked)); } catch {} updateProgress(); };
@@ -249,7 +249,7 @@ async function cal(app) {
   const go = n => { const t = new Date(y, m + n, 1); st.cal = {y: t.getFullYear(), m: t.getMonth(), sel: iso(t)}; view(); };
   app.append(banner("c-moon"), el("h1", {text: "Calendar"}), el("div", {class: "cal-head"}, [
     el("button", {class: "btn ghost sm", style: "margin:0", text: "‹ Prev", "aria-label": "Previous month", onclick: () => go(-1)}),
-    el("h2", {text: first.toLocaleDateString(undefined, {month: "long", year: "numeric"})}),
+    el("h2", {text: first.toLocaleDateString(LOCALE, {month: "long", year: "numeric"})}),
     el("button", {class: "btn ghost sm", style: "margin:0", text: "Next ›", "aria-label": "Next month", onclick: () => go(1)})]));
   const grid = el("div", {class: "cal", role: "group", "aria-label": "Days of the month"}), detail = el("div", {"aria-live": "polite"});
   ["S", "M", "T", "W", "T", "F", "S"].forEach(x => grid.append(el("div", {class: "dow", "aria-hidden": "true", text: x})));
@@ -263,7 +263,7 @@ async function cal(app) {
   for (let day = 1; day <= nDays; day++) {
     const key = iso(new Date(y, m, day)), rows = byDay[key] || [];
     const b = el("button", {type: "button", class: "d" + (key === iso(now) ? " today" : ""), "aria-pressed": String(key === st.cal.sel),
-      "aria-label": new Date(y, m, day).toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "long"}) + (rows.length ? ", " + rows.length + (rows.length === 1 ? " event" : " events") : "")},
+      "aria-label": new Date(y, m, day).toLocaleDateString(LOCALE, {weekday: "long", day: "numeric", month: "long"}) + (rows.length ? ", " + rows.length + " " + tr(rows.length === 1 ? "event" : "events") : "")},
       [el("span", {text: String(day)}), el("span", {class: "dots"}, [...new Set(rows.map(r => r.culture_id))].slice(0, 4).map(c => el("i", {style: "--cc:" + COLORS[c]})))]);
     b.onclick = () => { st.cal.sel = key; Object.entries(btns).forEach(([k, x]) => x.setAttribute("aria-pressed", String(k === key))); showDay(); };
     btns[key] = b; grid.append(b);
@@ -322,7 +322,7 @@ function sub(app) {
   wa.onchange = () => { waBox.hidden = !wa.checked; }; tg.onchange = () => { tgBox.hidden = !tg.checked; };
   const msg = el("p", {class: "msg", role: "status"});
   const btn = el("button", {class: "btn", text: "Subscribe free"});
-  const bad = t => { msg.className = "msg bad"; msg.textContent = t; };
+  const bad = t => { msg.className = "msg bad"; msg.textContent = tr(t); };
   btn.onclick = async () => {
     msg.className = "msg"; msg.textContent = "";
     if (!/^\S+@\S+\.\S+$/.test(em.value.trim())) return bad("Enter a valid email address.");
@@ -333,10 +333,10 @@ function sub(app) {
     if (hasNum) body.phone = num;
     if (wa.checked) body.whatsapp_consent = true;
     if (tg.checked) body.telegram = true;
-    btn.disabled = true; btn.textContent = "Subscribing…";
+    btn.disabled = true; btn.textContent = tr("Subscribing…");
     const r = await fn("subscribe", body);
-    btn.disabled = false; btn.textContent = "Subscribe free";
-    msg.className = "msg " + (r.ok ? "ok" : "bad"); msg.textContent = r.message;
+    btn.disabled = false; btn.textContent = tr("Subscribe free");
+    msg.className = "msg " + (r.ok ? "ok" : "bad"); msg.textContent = tr(r.message);
   };
   const editTraditions = el("button", {type: "button", class: "linkbtn", text: "Change traditions", onclick: () => { st.want = "sub"; st.view = "pick"; view(); window.scrollTo(0, 0); }});
   app.append(el("label", {for: "em", text: "Email"}), em, el("label", {for: "tm", text: "Send time (" + tzName() + ")"}), tm,
