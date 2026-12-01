@@ -26,6 +26,26 @@ const I18N = {hi: {
   "Dots show festivals and fasts. Daily practices are on the Today tab.": "बिंदु त्योहार और व्रत दर्शाते हैं। दैनिक साधनाएँ ‘आज’ टैब में हैं।",
   "Festival": "त्योहार", "Fast": "व्रत", "Ritual": "अनुष्ठान", "Spiritual practice": "आध्यात्मिक साधना",
   "Your gentle plan for today": "आज के लिए आपकी सरल दिनचर्या", "A GENTLE PLAN": "एक सरल दिनचर्या",
+  "YOUR DAY, AT YOUR PACE": "आपकी दिनचर्या, आपकी गति से", "A gentle plan for today": "आज के लिए एक सरल दिनचर्या",
+  "Choose what feels right. Your progress stays on this device.": "जो सही लगे, वही चुनें। आपकी प्रगति इसी डिवाइस पर सहेजी जाएगी।",
+  "Start with a quiet moment": "शांत पल से शुरुआत करें", "Take one minute to breathe, set an intention, and ease into the day.": "एक मिनट साँस लें, दिन का संकल्प करें और सहजता से शुरुआत करें।",
+  "Learn about today's Festival": "आज के त्योहार के बारे में जानें", "Learn about today's Fast": "आज के व्रत के बारे में जानें",
+  "Reflect on a traditional story": "एक पारंपरिक कथा पर मनन करें", "Carry one thought with you today.": "आज इस सीख को अपने साथ रखें।",
+  "Make room for what matters today.": "आज महत्वपूर्ण बातों के लिए समय निकालें।",
+  "A simple plan, the observances your traditions mark, and a story to reflect on.": "एक सरल दिनचर्या, आपकी परंपराओं के पर्व और मनन के लिए एक कथा।",
+  "festivals & fasts today": "आज के त्योहार और व्रत", "stories to explore": "देखने योग्य कथाएँ", "Today's observances": "आज के पर्व", "Today's stories": "आज की कथाएँ", "Coming up": "आगामी",
+  "Festivals and fasts today": "आज के त्योहार और व्रत", "A quiet day in your selected traditions": "आपकी चुनी परंपराओं में आज शांत दिन है",
+  "observance": "पर्व", "observances": "पर्व", "Reconnect to check today's festivals and fasts.": "आज के त्योहार और व्रत देखने के लिए इंटरनेट से जुड़ें।",
+  "No festival or fast is listed today for your selected traditions. Check the upcoming dates below.": "आपकी चुनी परंपराओं के अनुसार आज कोई त्योहार या व्रत सूचीबद्ध नहीं है। नीचे आगामी तिथियाँ देखें।",
+  "A practice for today": "आज का अभ्यास", "Small, meaningful actions": "छोटे, अर्थपूर्ण कदम",
+  "A story to carry with you": "आज की सीख देने वाली कथा", "story": "कथा", "stories": "कथाएँ",
+  "Upcoming fasts and festivals": "आगामी व्रत और त्योहार", "The next 45 days": "आगामी 45 दिन", "No upcoming fasts or festivals are listed yet. Check the calendar for more dates.": "अभी कोई आगामी व्रत या त्योहार सूचीबद्ध नहीं है। अन्य तिथियों के लिए कैलेंडर देखें।",
+  "Explore the full calendar": "पूरा कैलेंडर देखें", "Tomorrow": "कल", "DINCHARYA · YOUR DAILY GUIDE": "दिनचर्या · आपका दैनिक मार्गदर्शक",
+  "Good morning": "सुप्रभात", "Good afternoon": "नमस्कार", "Good evening": "शुभ संध्या", "day": "दिन", "days": "दिन", "In": "में", "next": "अगला", "no upcoming date": "कोई आगामी तिथि नहीं",
+  "festival": "त्योहार", "fast": "व्रत", " Carry one thought with you today.": " इस सीख को आज अपने साथ रखें।",
+  "No festival or fast is listed today. You can still explore the upcoming dates below.": "आज कोई त्योहार या व्रत सूचीबद्ध नहीं है। आप नीचे आगामी तिथियाँ देख सकते हैं।",
+  "Start with a quiet moment": "शांत पल से शुरुआत करें", "Take one minute to breathe, set an intention, and ease into the day.": "एक मिनट साँस लें, दिन का संकल्प करें और सहजता से शुरुआत करें।",
+  "Learn about today's festival": "आज के त्योहार के बारे में जानें", "Learn about today's fast": "आज के व्रत के बारे में जानें",
   "Take a quiet moment": "शांत पल लें", "Take one minute to set an intention for your day.": "दिन के लिए अपना संकल्प तय करने हेतु एक मिनट लें।",
   "Explore today's observance": "आज के पर्व या अनुष्ठान को जानें", "Check today's observances": "आज के पर्व देखें",
   "Reconnect to load today's festivals, fasts and practices.": "आज के त्योहार, व्रत और साधनाएँ देखने के लिए इंटरनेट से जुड़ें।",
@@ -188,4 +208,5 @@ function tgConnect(mount, link, status) {
     el("a", {class: "btn", href: link, target: "_blank", rel: "noopener", text: "Open Telegram"}),
     el("p", {class: "hint", text: "Already pressed Start? You're all set."}));
 }
+
 
