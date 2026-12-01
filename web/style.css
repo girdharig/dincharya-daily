@@ -260,3 +260,20 @@ select{padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);backg
 .weekly{padding:18px}.guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}.guide-link{display:block;color:var(--ink);text-decoration:none;transition:transform .15s ease,border-color .15s ease}.guide-link:hover{transform:translateY(-2px);border-color:var(--acc)}.guide-link h2{margin:8px 0 3px}.offline{background:color-mix(in srgb,var(--sun) 17%,var(--card));border:1px solid var(--sun);border-radius:10px;padding:11px 14px;margin:12px 0}
 @media(max-width:480px){.guide-grid{grid-template-columns:1fr}}@media(prefers-reduced-motion:reduce){.guide-link{transition:none}.guide-link:hover{transform:none}}
 
+/* Today's checklist: simple, tappable steps that stay on this device. */
+.routine{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--sun);border-radius:14px;padding:16px;margin:14px 0 20px}
+.routine-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.routine-heading h2{margin:3px 0 0}
+.routine-progress{color:var(--mute);font-size:.88rem;white-space:nowrap;margin:6px 0 0}
+.routine-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.routine-step{display:flex;gap:10px;align-items:flex-start;margin:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
+.routine-step input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--acc)}
+.routine-step>span{display:grid;gap:4px;line-height:1.35}
+.routine-step strong{font-size:.96rem}
+.routine-step>span>span{font-size:.88rem;color:var(--mute)}
+.routine-step:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.selected-traditions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:10px 0}
+.selected-traditions p{margin:0}
+.selected-traditions .linkbtn{margin-left:auto}
+@media(max-width:620px){.routine-steps{grid-template-columns:1fr}.routine-heading{display:block}.routine-progress{margin:6px 0 0}.selected-traditions .linkbtn{margin-left:0}}
+

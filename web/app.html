@@ -52,11 +52,11 @@ function view() {
 }
 function pick(app) {
   app.append(el("h1", {text: "Your day, in your tradition"}),
-    el("p", {class: "sub", text: "Choose the traditions you follow. You can pick more than one and change them any time."}));
+    el("p", {class: "sub", text: st.want === "sub" ? "Choose the traditions for your daily message. You can pick more than one." : "Choose the traditions you follow. You can pick more than one and change them any time."}));
   app.append(el("div", {class: "mini-badges"}, Object.keys(NAMES).map(k => el("img", {src: "img/t-" + k + ".svg", alt: NAMES[k], width: "40", height: "40"}))));
-  const go = el("button", {class: "btn", text: "Continue", onclick: () => { st.view = st.want; save(); view(); }});
+  const go = el("button", {class: "btn", text: st.want === "sub" ? "Continue to subscribe" : "Continue", onclick: () => { st.view = st.want; save(); view(); }});
   go.disabled = !st.cultures.length;
-  app.append(chipPicker(st.cultures, s => go.disabled = !s.length), go);
+  app.append(chipPicker(st.cultures, s => { save(); go.disabled = !s.length; }), go);
   if (!configured()) app.append(el("div", {class: "note", text: "This site isn't connected to its database yet. Fill in config.js."}));
 }
 
@@ -126,6 +126,7 @@ function feedPanel() {
 function renderToday(box, d, items, stories, soonRows, offlineNote) {
   box.replaceChildren();
   if (offlineNote) box.append(el("div", {class: "offline", text: offlineNote}));
+  box.append(dailyRoutine(iso(d), items, stories, offlineNote));
   box.append(countdown(soonRows), sunMoonCard());
   box.append(el("h2", {text: "Festivals, fasts and practice"}));
   if (!items.length) box.append(el("p", {text: "Nothing listed for today."}));
@@ -139,6 +140,33 @@ function renderToday(box, d, items, stories, soonRows, offlineNote) {
       el("b", {text: new Date(r.on_date + "T00:00").toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"})}), el("span", {}, [el("i"), r.title])])));
     box.append(el("button", {class: "linkbtn", text: "See the full calendar", onclick: () => { st.view = "cal"; view(); }}));
   }
+}
+function dailyRoutine(day, items, stories, offlineNote) {
+  const featured = items[0], story = stories[0];
+  const steps = [
+    {title: "Take a quiet moment", detail: "Take one minute to set an intention for your day."},
+    featured
+      ? {title: "Explore today's observance", detail: featured.title + ". " + featured.description}
+      : {title: "Check today's observances", detail: offlineNote ? "Reconnect to load today's festivals, fasts and practices." : "Nothing is listed today. Open the calendar to see what is coming up."},
+    story
+      ? {title: "Read today's story", detail: story.title + (story.lesson ? " · " + story.lesson : " · Find the story below.")}
+      : {title: "Choose a story", detail: "Browse a short story from the traditions you follow."}
+  ];
+  const key = "dina_steps_" + day + "_" + st.cultures.slice().sort().join("-");
+  let checked = [];
+  try { const saved = JSON.parse(localStorage.getItem(key) || "[]"); if (Array.isArray(saved)) checked = saved; } catch {}
+  const progress = el("p", {class: "routine-progress", role: "status"});
+  const updateProgress = () => { progress.textContent = checked.filter(Boolean).length + " of " + steps.length + " steps complete"; };
+  const rows = steps.map((step, index) => {
+    const input = el("input", {type: "checkbox"}); input.checked = Boolean(checked[index]);
+    input.onchange = () => { checked[index] = input.checked; try { localStorage.setItem(key, JSON.stringify(checked)); } catch {} updateProgress(); };
+    return el("label", {class: "routine-step"}, [input, el("span", {}, [el("strong", {text: step.title}), el("span", {text: step.detail})])]);
+  });
+  updateProgress();
+  return el("section", {class: "routine", "aria-labelledby": "routine-title"}, [
+    el("div", {class: "routine-heading"}, [el("div", {}, [el("div", {class: "meta", text: "A GENTLE PLAN"}), el("h2", {id: "routine-title", text: "Your gentle plan for today"})]), progress]),
+    el("div", {class: "routine-steps"}, rows)
+  ]);
 }
 async function today(app) {
   const d = new Date(), day = iso(d);
@@ -260,13 +288,14 @@ function sub(app) {
     btn.disabled = false; btn.textContent = "Subscribe free";
     msg.className = "msg " + (r.ok ? "ok" : "bad"); msg.textContent = r.message;
   };
+  const editTraditions = el("button", {type: "button", class: "linkbtn", text: "Change traditions", onclick: () => { st.want = "sub"; st.view = "pick"; view(); window.scrollTo(0, 0); }});
   app.append(el("label", {for: "em", text: "Email"}), em, el("label", {for: "tm", text: "Send time (" + tzName() + ")"}), tm,
     el("div", {class: "hp"}, [hp]),
     el("label", {for: "ph", text: "Mobile number (optional)"}), ph,
     el("p", {class: "sub", text: "Start with + and your country code. Used only for the WhatsApp option below. Never shared or used for ads."}),
     el("label", {class: "check", for: "wa"}, [wa, el("span", {text: "Send my daily message on WhatsApp"})]), waBox,
     el("label", {class: "check", for: "tg"}, [tg, el("span", {text: "Send my daily message on Telegram"})]), tgBox,
-    el("p", {class: "sub", text: "Traditions: " + st.cultures.map(c => NAMES[c]).join(", ")}), btn, msg,
+    el("div", {class: "selected-traditions"}, [el("p", {class: "sub", text: "Your daily message will follow:"}), el("strong", {text: st.cultures.map(c => NAMES[c]).join(", ")}), editTraditions]), btn, msg,
     el("p", {class: "sub"}, ["By subscribing you agree to the ", el("a", {href: "/privacy", text: "privacy notice"}), "."]));
 }
 document.getElementById("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { st.view = b.dataset.v; view(); window.scrollTo(0, 0); } });
