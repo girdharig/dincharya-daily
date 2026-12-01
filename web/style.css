@@ -277,6 +277,24 @@ select{padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);backg
 .selected-traditions .linkbtn{margin-left:auto}
 @media(max-width:620px){.routine-steps{grid-template-columns:1fr}.routine-heading{display:block}.routine-progress{margin:6px 0 0}.selected-traditions .linkbtn{margin-left:0}}
 
+/* Homepage personalization: choose once, then keep the daily guide front and center. */
+.home-first-picker{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 12%,var(--card)),var(--card) 68%);border:1px solid var(--line);border-radius:18px;padding:20px;margin:22px 0}
+.home-first-copy h2{margin:4px 0 2px}.home-first-copy>p:last-child{color:var(--mute);max-width:58ch}
+.home-first-picker .btn{margin-top:4px}
+.home-day{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 12%,var(--card)),var(--card) 68%);border:1px solid var(--line);border-radius:18px;padding:20px;margin:24px 0 20px}
+.home-day-header{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.home-day-header h2{font-size:1.75rem;line-height:1.15;margin:3px 0}.home-day-header .date{margin:5px 0 0}
+.home-day-header .linkbtn{flex:none}
+.home-event .card-art{margin-bottom:12px}
+.home-calendar-note{margin-top:14px}
+.home-tradition-settings{display:grid;grid-template-columns:1fr;gap:8px;padding:20px;margin:38px 0 8px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.home-tradition-settings h2{margin:0}.home-tradition-settings .sub{margin-top:3px}
+.home-tradition-settings details{border-top:1px solid var(--line);padding-top:12px;margin-top:5px}
+.home-tradition-settings summary{color:var(--acc);font-weight:600;cursor:pointer;padding:4px 0}
+.home-tradition-settings summary:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:4px}
+.home-tradition-settings .hint{max-width:60ch}
+@media(max-width:520px){.home-first-picker,.home-day,.home-tradition-settings{padding:15px;border-radius:14px}.home-day-header{align-items:flex-start;flex-direction:column}.home-day-header .linkbtn{white-space:normal}}
+
 /* ---- Today: a calm, scannable daily guide ---- */
 .today-title{margin:0 0 16px}.today-title .eyebrow,.eyebrow{color:var(--acc);font-size:.78rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
 .today-title .date{font-size:1rem;margin-top:4px}
