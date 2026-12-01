@@ -37,12 +37,18 @@ function artFor(c, type, title) {
   return "s-" + c;
 }
 function card(c, type, title, text, date, meaning) {
+  const category = displayType({type, title});
   return el("div", {class: "item", style: "--cc:" + COLORS[c]}, [
-    type === "festival" || type === "fast" ? el("img", {class: "card-art", src: "img/" + artFor(c, type, title) + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}) : "",
-    el("div", {class: "meta", text: NAMES[c] + " · " + (TYPES[type] || type)}), el("h3", {text: title}), el("p", {text}),
+    category === "festival" || category === "fast" ? el("img", {class: "card-art", src: "img/" + artFor(c, category, title) + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}) : "",
+    el("div", {class: "meta", text: NAMES[c] + " · " + (TYPES[category] || category)}), el("h3", {text: title}), el("p", {text}),
     meaning ? el("details", {class: "why"}, [el("summary", {text: "Why it matters"}), el("p", {text: meaning})]) : "",
-    cardActions(title, text, date, artFor(c, type, title))]);
+    cardActions(title, text, date, artFor(c, category, title))]);
 }
+function displayType(item) {
+  if (item.type === "ritual" && /\b(jayanti|panchami|purnima|amavasya|sankranti|janmashtami|navratri|diwali|holi|shivratri|ekadashi|utsav|jayanti)\b/i.test(item.title)) return "festival";
+  return item.type;
+}
+const isDatedObservance = item => displayType(item) === "festival" || displayType(item) === "fast";
 const banner = src => el("img", {class: "app-banner", src: "img/" + src + ".svg", alt: "", width: "600", height: "118"});
 function view() {
   const app = document.getElementById("app"); app.replaceChildren();
@@ -80,7 +86,7 @@ function countdown(rows) {
     .filter(r => seen.has(r.title) ? false : (seen.add(r.title), true)).slice(0, 2);
   if (!picks.length) return "";
   return el("div", {class: "countdown"}, picks.map(r => { const n = daysUntil(r.on_date);
-    return el("div", {class: "cd", style: "--cc:" + COLORS[r.culture_id]}, [el("b", {text: n === 1 ? "Tomorrow" : "In " + n + " days"}), el("span", {text: r.title}), el("small", {text: NAMES[r.culture_id]})]); }));
+    return el("div", {class: "cd", style: "--cc:" + COLORS[r.culture_id]}, [el("b", {text: n === 1 ? tr("Tomorrow") : tr("In") + " " + n + " " + tr("days")}), el("span", {text: r.title}), el("small", {text: NAMES[r.culture_id]})]); }));
 }
 function placeNow() {
   try { const p = JSON.parse(localStorage.getItem("dina_loc") || "null"); if (p && isFinite(p.lat) && isFinite(p.lon) && p.tz) return p; } catch {}
@@ -126,30 +132,74 @@ function feedPanel() {
 function renderToday(box, d, items, stories, soonRows, offlineNote) {
   box.replaceChildren();
   if (offlineNote) box.append(el("div", {class: "offline", text: offlineNote}));
+  box.append(dayOverview(items, stories, soonRows));
   box.append(dailyRoutine(iso(d), items, stories, offlineNote));
-  box.append(countdown(soonRows), sunMoonCard());
-  box.append(el("h2", {text: "Festivals, fasts and practice"}));
-  if (!items.length) box.append(el("p", {text: "Nothing listed for today."}));
-  items.forEach(i => box.append(card(i.culture_id, i.type, i.title, i.description, null, i.meaning)));
-  if (stories.length) box.append(el("h2", {text: "Story for today"}));
-  stories.forEach(s=>box.append(el("article",{class:"item story",style:"--cc:"+COLORS[s.culture_id]},[el("img",{class:"card-art",src:s.art?"img/"+s.art+".svg":"img/s-"+s.culture_id+(["hindu","christian","muslim","buddhist"].includes(s.culture_id)?".jpg":".svg"),alt:"Illustration for "+s.title,loading:"lazy",width:"800",height:"320"}),el("div",{class:"meta",text:NAMES[s.culture_id]+(s.source?" · "+s.source:"")}),el("h3",{text:s.title}),el("p",{text:s.body}),s.lesson?el("p",{class:"lesson"},[el("strong",{text:"What it teaches: "}),s.lesson]):"",el("div",{class:"acts"},[storyAudioButton(s.title,s.body),...Array.from(cardActions(s.title,s.body,null,s.art||"s-"+s.culture_id).children)])])));
-  const week = soonRows.filter(r => daysUntil(r.on_date) <= 7);
-  if (week.length) {
-    box.append(el("h2", {text: "Coming up this week"}));
-    week.slice(0, 6).forEach(r => box.append(el("div", {class: "soon-row", style: "--cc:" + COLORS[r.culture_id]}, [
-      el("b", {text: new Date(r.on_date + "T00:00").toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"})}), el("span", {}, [el("i"), r.title])])));
-    box.append(el("button", {class: "linkbtn", text: "See the full calendar", onclick: () => { st.view = "cal"; view(); }}));
+  const observances = items.filter(isDatedObservance);
+  const practices = items.filter(i => !isDatedObservance(i));
+  box.append(sectionTitle("Festivals and fasts today", observances.length ? observances.length + " " + tr(observances.length === 1 ? "observance" : "observances") : "A quiet day in your selected traditions"), el("div", {id: "today-observances", class: "today-cards"}));
+  const obsBox = box.lastChild;
+  if (!observances.length) obsBox.append(el("p", {class: "empty-state", text: offlineNote ? "Reconnect to check today's festivals and fasts." : "No festival or fast is listed today for your selected traditions. Check the upcoming dates below."}));
+  observances.forEach(i => obsBox.append(card(i.culture_id, i.type, i.title, i.description, null, i.meaning)));
+  if (practices.length) {
+    box.append(sectionTitle("A practice for today", "Small, meaningful actions"), el("div", {class: "today-cards"}));
+    const practiceBox = box.lastChild;
+    practices.forEach(i => practiceBox.append(card(i.culture_id, i.type, i.title, i.description, null, i.meaning)));
   }
+  if (stories.length) {
+    box.append(sectionTitle("A story to carry with you", stories.length + " " + tr(stories.length === 1 ? "story" : "stories")), el("div", {id: "today-story", class: "story-list"}));
+    const storyBox = box.lastChild;
+    stories.forEach(s => storyBox.append(el("article", {class: "item story story-feature", style: "--cc:" + COLORS[s.culture_id]}, [
+      el("img", {class: "card-art", src: s.art ? "img/" + s.art + ".svg" : "img/s-" + s.culture_id + (["hindu", "christian", "muslim", "buddhist"].includes(s.culture_id) ? ".jpg" : ".svg"), alt: "Illustration for " + s.title, loading: "lazy", width: "800", height: "320"}),
+      el("div", {class: "meta", text: NAMES[s.culture_id] + (s.source ? " · " + s.source : "")}), el("h3", {text: s.title}), el("p", {text: s.body}),
+      s.lesson ? el("p", {class: "lesson"}, [el("strong", {text: "What it teaches: "}), s.lesson]) : "",
+      el("div", {class: "acts"}, [storyAudioButton(s.title, s.body), ...Array.from(cardActions(s.title, s.body, null, s.art || "s-" + s.culture_id).children)])
+    ])));
+  }
+  const upcoming = soonRows.filter(r => isDatedObservance(r) && daysUntil(r.on_date) >= 1 && daysUntil(r.on_date) <= 45);
+  box.append(sectionTitle("Upcoming fasts and festivals", "The next 45 days"), el("div", {id: "upcoming-observances", class: "upcoming-list"}));
+  const upcomingBox = box.lastChild;
+  if (!upcoming.length) upcomingBox.append(el("p", {class: "empty-state", text: "No upcoming fasts or festivals are listed yet. Check the calendar for more dates."}));
+  upcoming.slice(0, 6).forEach(r => upcomingBox.append(upcomingCard(r)));
+  upcomingBox.append(el("button", {class: "linkbtn", text: "Explore the full calendar", onclick: () => { st.view = "cal"; view(); }}));
+  box.append(sunMoonCard());
+}
+function sectionTitle(title, note) {
+  return el("div", {class: "section-heading"}, [el("h2", {text: title}), note ? el("p", {class: "sub", text: note}) : ""]);
+}
+function dayOverview(items, stories, soonRows) {
+  const hour = new Date().getHours(), greeting = tr(hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening");
+  const count = items.filter(isDatedObservance).length;
+  const next = soonRows.find(r => isDatedObservance(r) && daysUntil(r.on_date) > 0);
+  return el("section", {class: "day-overview"}, [
+    el("div", {class: "day-overview-copy"}, [el("div", {class: "eyebrow", text: greeting + " · " + st.cultures.map(c => NAMES[c]).join(" + ")}), el("h2", {text: "Make room for what matters today."}), el("p", {text: "A simple plan, the observances your traditions mark, and a story to reflect on."})]),
+    el("div", {class: "day-stats", "aria-label": "Today's overview"}, [
+      el("div", {}, [el("strong", {text: String(count)}), el("span", {text: "festivals & fasts today"})]),
+      el("div", {}, [el("strong", {text: String(stories.length)}), el("span", {text: "stories to explore"})]),
+      el("div", {}, [el("strong", {text: next ? (daysUntil(next.on_date) === 1 ? "1 " + tr("day") : daysUntil(next.on_date) + " " + tr("days")) : "—"}), el("span", {text: next ? next.title + " " + tr("next") : tr("no upcoming date")})])
+    ]),
+    el("nav", {class: "day-jumps", "aria-label": "Jump to today's content"}, [
+      el("a", {href: "#today-observances", text: "Today's observances"}), el("a", {href: "#today-story", text: "Today's stories"}), el("a", {href: "#upcoming-observances", text: "Coming up"})
+    ])
+  ]);
+}
+function upcomingCard(r) {
+  const n = daysUntil(r.on_date), date = new Date(r.on_date + "T00:00"), category = displayType(r);
+  return el("article", {class: "item upcoming-card", style: "--cc:" + COLORS[r.culture_id]}, [
+    el("img", {class: "card-art", src: "img/" + artFor(r.culture_id, category, r.title) + ".svg", alt: "", loading: "lazy", width: "300", height: "96"}),
+    el("div", {class: "upcoming-date"}, [el("strong", {text: date.toLocaleDateString(undefined, {day: "numeric", month: "short"})}), el("span", {text: n === 1 ? tr("Tomorrow") : tr("In") + " " + n + " " + tr("days")})]),
+    el("div", {class: "meta", text: NAMES[r.culture_id] + " · " + (TYPES[category] || category)}), el("h3", {text: r.title}),
+    r.description ? el("p", {text: r.description}) : "", r.meaning ? el("details", {class: "why"}, [el("summary", {text: "Why it matters"}), el("p", {text: r.meaning})]) : ""
+  ]);
 }
 function dailyRoutine(day, items, stories, offlineNote) {
-  const featured = items[0], story = stories[0];
+  const featured = items.find(isDatedObservance) || items[0], story = stories[0];
   const steps = [
-    {title: "Take a quiet moment", detail: "Take one minute to set an intention for your day."},
+    {title: "Start with a quiet moment", detail: "Take one minute to breathe, set an intention, and ease into the day."},
     featured
-      ? {title: "Explore today's observance", detail: featured.title + ". " + featured.description}
-      : {title: "Check today's observances", detail: offlineNote ? "Reconnect to load today's festivals, fasts and practices." : "Nothing is listed today. Open the calendar to see what is coming up."},
+      ? {title: "Learn about today's " + (TYPES[displayType(featured)] || "observance").toLowerCase(), detail: featured.title + ". " + featured.description}
+      : {title: "Check today's observances", detail: offlineNote ? "Reconnect to load today's festivals, fasts and practices." : "No festival or fast is listed today. You can still explore the upcoming dates below."},
     story
-      ? {title: "Read today's story", detail: story.title + (story.lesson ? " · " + story.lesson : " · Find the story below.")}
+      ? {title: "Reflect on a traditional story", detail: story.title + (story.lesson ? " · " + story.lesson : " · Find the story below.") + tr(" Carry one thought with you today.")}
       : {title: "Choose a story", detail: "Browse a short story from the traditions you follow."}
   ];
   const key = "dina_steps_" + day + "_" + st.cultures.slice().sort().join("-");
@@ -164,13 +214,13 @@ function dailyRoutine(day, items, stories, offlineNote) {
   });
   updateProgress();
   return el("section", {class: "routine", "aria-labelledby": "routine-title"}, [
-    el("div", {class: "routine-heading"}, [el("div", {}, [el("div", {class: "meta", text: "A GENTLE PLAN"}), el("h2", {id: "routine-title", text: "Your gentle plan for today"})]), progress]),
+    el("div", {class: "routine-heading"}, [el("div", {}, [el("div", {class: "meta", text: "YOUR DAY, AT YOUR PACE"}), el("h2", {id: "routine-title", text: "A gentle plan for today"}), el("p", {class: "sub", text: "Choose what feels right. Your progress stays on this device."})]), progress]),
     el("div", {class: "routine-steps"}, rows)
   ]);
 }
 async function today(app) {
   const d = new Date(), day = iso(d);
-  app.append(banner("s-" + st.cultures[0]), el("h1", {text: "Today"}), el("p", {class: "date", text: fmt(d)}));
+  app.append(banner("s-" + st.cultures[0]), el("div", {class: "today-title"}, [el("div", {class: "eyebrow", text: "DINCHARYA · YOUR DAILY GUIDE"}), el("h1", {text: "Today"}), el("p", {class: "date", text: fmt(d)})]));
   const box = el("div", {}, [el("p", {class: "sub", text: "Loading…"})]); app.append(box);
   try {
     const [items,remoteStories,soonRows]=await Promise.all([rpc("today_items",ARGS({p_date:day})),rpc("story_for",ARGS({p_date:day})),rpc("upcoming_items",ARGS({p_from:dayAfter(day),p_days:45}))]);
@@ -304,6 +354,4 @@ view();
 </script>
 </body>
 </html>
-
-
 
