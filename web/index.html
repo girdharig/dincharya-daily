@@ -7,6 +7,12 @@
   <p class="lead">Festivals, fasts, rituals, a small practice and a short story, chosen for the traditions you follow. In your inbox every morning, and on WhatsApp or Telegram if you like.</p>
   <div class="row"><a class="btn" href="/app?view=sub">Subscribe free</a><a class="btn ghost light" href="/app">See today</a></div></div>
 </section>
+<section id="home-first-picker" class="home-first-picker" hidden aria-labelledby="home-picker-title">
+  <div class="home-first-copy"><p class="eyebrow">MAKE TODAY YOURS</p><h2 id="home-picker-title">Which traditions should shape your day?</h2><p>Choose one or more. We’ll remember your choice on this device and show relevant observances, rituals and stories here.</p></div>
+  <div id="home-first-options"></div>
+  <button id="home-first-save" class="btn" type="button" disabled>Show my day</button>
+</section>
+<div id="home-personal" aria-live="polite"></div>
 <div class="badges"><img src="img/t-hindu.svg" alt="Hindu" width="56" height="56"><img src="img/t-christian.svg" alt="Christian" width="56" height="56"><img src="img/t-muslim.svg" alt="Muslim" width="56" height="56"><img src="img/t-buddhist.svg" alt="Buddhist" width="56" height="56"><img src="img/t-jewish.svg" alt="Jewish" width="56" height="56"><img src="img/t-sikh.svg" alt="Sikh" width="56" height="56"></div>
 <p class="sub" style="text-align:center">Hindu · Christian · Muslim · Buddhist · Jewish · Sikh</p>
 <h2>Explore the traditions</h2>
@@ -45,7 +51,13 @@
 <h2>We'd love to hear from you</h2>
 <div class="ben"><img src="img/i-feedback.svg" alt="" width="56" height="56"><div><h3>Feedback, ideas, problems</h3><p>Found a mistake in a date? Want another tradition or language? Something not working? <a href='/feedback'>Tell us</a>. We read every message.</p></div></div>
 
+<section id="home-tradition-settings" class="home-tradition-settings" aria-labelledby="home-tradition-heading">
+  <div><p class="eyebrow">YOUR DAILY VIEW</p><h2 id="home-tradition-heading">Your traditions</h2><p id="home-current-traditions" class="sub">Choose the traditions you want to see on this device.</p></div>
+  <details id="home-tradition-editor"><summary>Change or add traditions</summary><div id="home-bottom-options"></div><button id="home-bottom-save" class="btn" type="button" disabled>Save my traditions</button><p class="hint">Your choice is saved only on this device. Select several traditions if you’d like to see them together.</p></details>
+</section>
+
 </main>
-<script src="config.js"></script><script src="common.js"></script><script src="site.js"></script></body></html>
+<script src="config.js"></script><script src="common.js"></script><script src="daily-stories.js"></script><script src="home.js"></script><script src="site.js"></script></body></html>
+
 
 
