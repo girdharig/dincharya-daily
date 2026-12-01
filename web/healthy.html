@@ -35,7 +35,7 @@ if (!/^[0-9a-f]{32,64}$/.test(token)) {
 }
 const api = (action, body={}) => fn("wellness", {token, action, ...body});
 const today = () => iso(new Date());
-const escDate = d => new Date(d + "T12:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+const escDate = d => new Date(d + "T12:00:00").toLocaleDateString(LOCALE,{weekday:"short",month:"short",day:"numeric"});
 
 function render(profile, log, localOnly=false) {
   root.replaceChildren();
@@ -85,8 +85,8 @@ function render(profile, log, localOnly=false) {
   const recent = new Map();
   (log || []).forEach(x => recent.set(x.day,(recent.get(x.day)||0)+1));
   const wl=(log||[]).filter(x=>{const n=Math.floor((Date.now()-Date.parse(x.day+"T00:00:00"))/86400000);return n>=0&&n<7}),days=new Set(wl.map(x=>x.day)).size;
-  const weekly=el("div",{class:"item weekly",style:"--cc:var(--sun)"},[el("div",{class:"meta",text:"YOUR LAST 7 DAYS"}),el("h3",{text:days?days+" "+(days===1?"day":"days")+" with a small step":"A fresh week starts whenever you're ready"}),el("p",{text:wl.length+" steps checked off. Rest days count too."}),el("p",{class:"sub",text:"A reflection, not a streak. Your history stays private on this device."}),el("button",{class:"linkbtn",type:"button",text:"Share my weekly reflection",onclick:()=>shareText("My Dincharya week",days+" days with a small step and "+wl.length+" completed steps this week.")})]);
-  const days7=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const key=iso(d);return {key,label:i===6?"Today":d.toLocaleDateString(undefined,{weekday:"short"}),count:recent.get(key)||0}}),peak=Math.max(1,...days7.map(x=>x.count));
+  const weekly=el("div",{class:"item weekly",style:"--cc:var(--sun)"},[el("div",{class:"meta",text:"YOUR LAST 7 DAYS"}),el("h3",{text:days?days+" "+tr(days===1?"day with a small step":"days with a small step"):"A fresh week starts whenever you're ready"}),el("p",{text:wl.length+" "+tr("steps checked off. Rest days count too.")}),el("p",{class:"sub",text:"A reflection, not a streak. Your history stays private on this device."}),el("button",{class:"linkbtn",type:"button",text:"Share my weekly reflection",onclick:()=>shareText("My Dincharya week",days+" "+tr("days with a small step")+" and "+wl.length+" "+tr("steps checked off. Rest days count too."))})]);
+  const days7=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const key=iso(d);return {key,label:i===6?tr("Today"):d.toLocaleDateString(LOCALE,{weekday:"short"}),count:recent.get(key)||0}}),peak=Math.max(1,...days7.map(x=>x.count));
   const chart=el("div",{class:"wk",role:"group","aria-label":"Completed steps by day for the last seven days"},days7.map(x=>el("div",{title:escDate(x.key)+": "+x.count+" steps", "aria-label":escDate(x.key)+": "+x.count+" steps"},[el("i",{style:"height:"+Math.max(3,Math.round(x.count/peak*52))+"px"}),el("span",{text:x.label}),el("small",{text:String(x.count)})])));
   root.append(el("h2",{text:"A week at a glance"}),weekly,el("div",{class:"item"},[chart,el("p",{class:"hint",text:"Each bar shows a day you chose to check off a step. A quiet day is part of the week too."})]));
   const msg=el("p",{class:"msg",role:"status"}); root.append(msg);
@@ -94,13 +94,13 @@ function render(profile, log, localOnly=false) {
     el("a",{class:"btn ghost",href:"/mindful",text:"Try Mindful Moments"}),
     el("a",{class:"btn ghost",href:"/sleep",text:"Open Sleep Sounds"}),
     el("button",{class:"linkbtn",type:"button",text:"Delete my plan and progress",onclick:async()=>{
-      if(!confirm("Delete your Healthy Living plan and progress? This cannot be undone.")) return;
+      if(!confirm(tr("Delete your Healthy Living plan and progress? This cannot be undone."))) return;
       const result=await api("delete");
       if(result.ok){store.del("dina_hc_goals"); render(null,[]);} else showMessage(result.message,"bad");
     }})
   ]));
   root.append(el("p",{class:"hint",text:"General wellness information only, not medical advice. Your progress is private to this browser token and can be deleted here."}));
-  function showMessage(text,kind){msg.className="msg "+kind;msg.textContent=text;}
+  function showMessage(text,kind){msg.className="msg "+kind;msg.textContent=tr(text);}
 }
 
 (async()=>{
@@ -117,6 +117,7 @@ function render(profile, log, localOnly=false) {
 <script src="/site.js"></script>
 </body>
 </html>
+
 
 
 
