@@ -1,6 +1,9 @@
 // WhatsApp Cloud API helper (Meta). Shared by send-digest and whatsapp.
 const TOKEN = Deno.env.get("WA_TOKEN") ?? "";
-const PHONE_ID = Deno.env.get("WA_PHONE_NUMBER_ID") ?? "";
+const CONFIGURED_PHONE_ID = Deno.env.get("WA_PHONE_NUMBER_ID") ?? "";
+// The environment setting was previously a non-ID value ("messages"). Use the
+// supplied Meta phone-number ID until a valid numeric override is configured.
+const PHONE_ID = /^\d+$/.test(CONFIGURED_PHONE_ID) ? CONFIGURED_PHONE_ID : "8880726526";
 export const waConfigured = () => !!(TOKEN && PHONE_ID);
 export const WA_LANG = Deno.env.get("WA_TEMPLATE_LANG") ?? "en";
 export const TPL_DIGEST = Deno.env.get("WA_TEMPLATE_DIGEST") ?? "daily_digest";
