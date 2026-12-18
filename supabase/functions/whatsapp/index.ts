@@ -2,26 +2,23 @@
 // POST { token, action: "send_code" | "verify", code? }  (token = manage token from the emails)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendTemplate, waConfigured, TPL_OTP } from "./wa.ts";
-import { corsHeaders } from "../_shared/cors.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const APP_URL = Deno.env.get("APP_URL") ?? "";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const cors = {
-  "Access-Control-Allow-Origin": APP_URL || "*",
-  "Access-Control-Allow-Headers": "content-type, authorization, apikey",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const reply = (b: unknown, status = 200) =>
-  new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
-
 async function hash(code: string, id: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${id}:${code}`));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 Deno.serve(async (req) => {
-  const cors = corsHeaders(req, "POST, OPTIONS");
+  const origin = req.headers.get("Origin") ?? "";
+  const allowedOrigins = new Set(["https://dincharya.co.in", "https://www.dincharya.co.in"]);
+  const cors = {
+    ...(allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Access-Control-Allow-Headers": "content-type, authorization, apikey",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
   const reply = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
