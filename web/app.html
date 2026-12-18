@@ -24,7 +24,7 @@ try { const s = JSON.parse(localStorage.getItem("dina") || "null"); if (s && Arr
 const save = () => { try { localStorage.setItem("dina", JSON.stringify({cultures: st.cultures})); } catch {} };
 const asked = new URLSearchParams(location.search).get("view");
 st.want = VIEWS.includes(asked) ? asked : "today";
-st.view = st.cultures.length ? st.want : "pick";
+st.view = asked === "pick" || !st.cultures.length ? "pick" : st.want;
 const ARGS = (over = {}) => ({p_cultures: st.cultures, p_lang: LANG, ...over});
 const dayAfter = (d, n = 1) => { const x = new Date(d + "T00:00"); x.setDate(x.getDate() + n); return iso(x); };
 
@@ -149,10 +149,10 @@ function renderToday(box, d, items, stories, soonRows, offlineNote) {
     box.append(sectionTitle("A story to carry with you", stories.length + " " + tr(stories.length === 1 ? "story" : "stories")), el("div", {id: "today-story", class: "story-list"}));
     const storyBox = box.lastChild;
     stories.forEach(s => storyBox.append(el("article", {class: "item story story-feature", style: "--cc:" + COLORS[s.culture_id]}, [
-      el("img", {class: "card-art", src: s.art ? "img/" + s.art + ".svg" : "img/s-" + s.culture_id + (["hindu", "christian", "muslim", "buddhist"].includes(s.culture_id) ? ".jpg" : ".svg"), alt: "Illustration for " + s.title, loading: "lazy", width: "800", height: "320"}),
+      el("img", {class: "card-art", src: storyIllustration(s), alt: "Illustration for " + s.title, loading: "lazy", width: "800", height: "320"}),
       el("div", {class: "meta", text: NAMES[s.culture_id] + (s.source ? " · " + s.source : "")}), el("h3", {text: s.title}), el("p", {text: s.body}),
       s.lesson ? el("p", {class: "lesson"}, [el("strong", {text: "What it teaches: "}), s.lesson]) : "",
-      el("div", {class: "acts"}, [storyAudioButton(s.title, s.body), ...Array.from(cardActions(s.title, s.body, null, s.art || "s-" + s.culture_id).children)])
+      el("div", {class: "acts"}, [storyAudioButton(s.title, s.body), ...Array.from(cardActions(s.title, s.body, null, storyArtKey(s)).children)])
     ])));
   }
   const upcoming = soonRows.filter(r => isDatedObservance(r) && daysUntil(r.on_date) >= 1 && daysUntil(r.on_date) <= 45);
