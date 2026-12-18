@@ -4,6 +4,7 @@
 <img class="banner" src="img/c-stories.svg" alt="" width="800" height="220">
 <h1>Stories</h1>
 <p class="lead">Short stories from each tradition. Read one, share it, or tell it to a child at dinner. A new one arrives in your daily message.</p>
+<div class="row" style="margin:12px 0"><a class="linkbtn" href="/app?view=pick">Change your traditions</a></div>
 <div class="chips" id="chips" role="group" aria-label="Filter by tradition"></div>
 <div id="list"><p class="sub">Loading…</p></div>
 <div class="row"><a class="btn" href="/app?view=sub">Get a story every day</a></div>
@@ -15,9 +16,9 @@ const chips = document.getElementById("chips"), list = document.getElementById("
 function draw() {
   list.replaceChildren();const shown=all.filter(s=>!on.size||on.has(s.culture_id));if(!shown.length)list.append(el("p",{text:"No stories yet."}));
   shown.forEach(s=>list.append(el("article",{class:"item story",style:"--cc:"+COLORS[s.culture_id]},[
-    el("img",{class:"card-art",src:s.art?"img/"+s.art+".svg":"img/s-"+s.culture_id+(["hindu","christian","muslim","buddhist"].includes(s.culture_id)?".jpg":".svg"),alt:"Illustration for "+s.title,loading:"lazy",width:"800",height:"320"}),
+    el("img",{class:"card-art",src:storyIllustration(s),alt:"Illustration for "+s.title,loading:"lazy",width:"800",height:"320"}),
     el("div",{class:"meta",text:NAMES[s.culture_id]+(s.source?" · "+s.source:"")}),el("h3",{text:s.title}),el("p",{text:s.body}),
-    s.lesson?el("p",{class:"lesson"},[el("strong",{text:"What it teaches: "}),s.lesson]):"",el("div",{class:"acts"},[storyAudioButton(s.title,s.body),...Array.from(cardActions(s.title,s.body,null,s.art||"s-"+s.culture_id).children)])])));
+    s.lesson?el("p",{class:"lesson"},[el("strong",{text:"What it teaches: "}),s.lesson]):"",el("div",{class:"acts"},[storyAudioButton(s.title,s.body),...Array.from(cardActions(s.title,s.body,null,storyArtKey(s)).children)])])));
 }
 all=(window.DINCHARYA_STORIES||[]).slice();draw();Object.keys(NAMES).forEach(k => {
   const b = el("button", {type: "button", class: "chip", style: "--cc:" + COLORS[k], "aria-pressed": "false"}, [el("i"), NAMES[k]]);
