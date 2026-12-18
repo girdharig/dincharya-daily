@@ -102,6 +102,33 @@ async function fn(name, body) {
   } catch { return {ok: false, message: "Can't reach the server. Check your connection and try again."}; }
 }
 function tr(s) { return (I18N[LANG] && I18N[LANG][s]) || s; }
+// Story illustrations use curated scenes when provided. Database stories without an art field
+// receive a stable title-specific illustration so different stories don't all show the same culture image.
+function storyArtKey(story) {
+  if (story && story.art) return story.art;
+  const choices = ["story-squirrel","story-rice","story-road","story-sheep","story-water","story-cave","story-seeds","story-deer","story-scroll","story-candle","story-langar","story-bread"];
+  const value = String(story && story.culture_id || "") + "|" + String(story && story.title || "");
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+  return choices[(hash >>> 0) % choices.length];
+}
+function storyIllustration(story) {
+  if (story && story.art) return "img/" + story.art + ".svg";
+  const value = String(story && story.culture_id || "") + "|" + String(story && story.title || "");
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+  const hue = (hash >>> 0) % 360, sunX = 130 + ((hash >>> 8) % 540), hill = 180 + ((hash >>> 16) % 70);
+  const title = String(story && story.title || "A story").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").slice(0,48);
+  const scene = (hash >>> 24) % 4;
+  const motif = [
+    '<path d="M350 225h100v-68l-50-38-50 38z" fill="#fff4d6" stroke="#29304d" stroke-width="7"/><path d="M372 225v-55h56v55" fill="none" stroke="#29304d" stroke-width="6"/>',
+    '<path d="M400 116c-18 27-36 44-36 68a36 36 0 0 0 72 0c0-24-18-41-36-68z" fill="#f2b94b" stroke="#29304d" stroke-width="6"/>',
+    '<path d="M400 123c-14 26-46 46-46 77a46 46 0 0 0 92 0c0-31-32-51-46-77z" fill="#70a58d" stroke="#29304d" stroke-width="6"/><path d="M400 166v82" stroke="#29304d" stroke-width="6"/>',
+    '<circle cx="400" cy="178" r="51" fill="#f7e7a6"/><circle cx="420" cy="162" r="48" fill="#dceaf0"/>'
+  ][scene];
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="hsl('+hue+',52%,78%)"/><stop offset="1" stop-color="hsl('+((hue+42)%360)+',52%,94%)"/></linearGradient></defs><rect width="800" height="320" rx="26" fill="url(#sky)"/><circle cx="'+sunX+'" cy="74" r="35" fill="#fff3c4"/><path d="M0 '+hill+'q160-75 320 0t480-8v150H0z" fill="hsl('+((hue+80)%360)+',30%,62%)"/><path d="M0 246q190-45 390 0t410-5v79H0z" fill="hsl('+((hue+145)%360)+',28%,43%)"/>'+motif+'<rect x="18" y="18" width="764" height="284" rx="20" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3"/><text x="400" y="292" text-anchor="middle" fill="#1e2340" font-family="Georgia,serif" font-size="20">'+title+'</text></svg>';
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
 function storyAudioButton(title, body) {
   if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return "";
   const button = el("button", {type: "button", class: "linkbtn", text: "Listen"});
