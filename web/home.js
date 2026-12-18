@@ -66,12 +66,12 @@
     ]);
   }
   function storyCard(story) {
-    const image = story.art ? "img/" + story.art + ".svg" : "img/s-" + story.culture_id + (["hindu", "christian", "muslim", "buddhist"].includes(story.culture_id) ? ".jpg" : ".svg");
+    const image = storyIllustration(story);
     return el("article", {class: "item story story-feature", style: "--cc:" + COLORS[story.culture_id]}, [
       el("img", {class: "card-art", src: image, alt: "Illustration for " + story.title, loading: "lazy", width: "800", height: "320"}),
       el("div", {class: "meta", text: NAMES[story.culture_id] + (story.source ? " · " + story.source : "")}), el("h3", {text: story.title}), el("p", {text: story.body}),
       story.lesson ? el("p", {class: "lesson"}, [el("strong", {text: "What it teaches: "}), story.lesson]) : "",
-      el("div", {class: "acts"}, [storyAudioButton(story.title, story.body), cardActions(story.title, story.body, null, story.art || "s-" + story.culture_id)])
+      el("div", {class: "acts"}, [storyAudioButton(story.title, story.body), cardActions(story.title, story.body, null, storyArtKey(story))])
     ]);
   }
   function upcomingCard(row) {
