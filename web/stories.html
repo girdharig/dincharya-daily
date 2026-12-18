@@ -11,7 +11,14 @@
 </main>
 <script src="config.js"></script><script src="common.js"></script><script src="daily-stories.js"></script>
 <script>
-let all = [], on = new Set();
+let all = [], on = (() => {
+  try {
+    const saved = localStorage.getItem("dina_stories_filter");
+    if (saved !== null) return new Set(JSON.parse(saved).filter(k => NAMES[k]));
+    const prefs = JSON.parse(localStorage.getItem("dina") || "null");
+    return new Set(Array.isArray(prefs && prefs.cultures) ? prefs.cultures.filter(k => NAMES[k]) : []);
+  } catch (e) { return new Set(); }
+})();
 const chips = document.getElementById("chips"), list = document.getElementById("list");
 function draw() {
   list.replaceChildren();const shown=all.filter(s=>!on.size||on.has(s.culture_id));if(!shown.length)list.append(el("p",{text:"No stories yet."}));
@@ -21,8 +28,8 @@ function draw() {
     s.lesson?el("p",{class:"lesson"},[el("strong",{text:"What it teaches: "}),s.lesson]):"",el("div",{class:"acts"},[storyAudioButton(s.title,s.body),...Array.from(cardActions(s.title,s.body,null,storyArtKey(s)).children)])])));
 }
 all=(window.DINCHARYA_STORIES||[]).slice();draw();Object.keys(NAMES).forEach(k => {
-  const b = el("button", {type: "button", class: "chip", style: "--cc:" + COLORS[k], "aria-pressed": "false"}, [el("i"), NAMES[k]]);
-  b.onclick = () => { on.has(k) ? on.delete(k) : on.add(k); b.setAttribute("aria-pressed", String(on.has(k))); draw(); };
+  const b = el("button", {type: "button", class: "chip", style: "--cc:" + COLORS[k], "aria-pressed": String(on.has(k))}, [el("i"), NAMES[k]]);
+  b.onclick = () => { on.has(k) ? on.delete(k) : on.add(k); try { localStorage.setItem("dina_stories_filter", JSON.stringify([...on])); } catch (e) {} b.setAttribute("aria-pressed", String(on.has(k))); draw(); };
   chips.append(b);
 });
 rest("stories?select=culture_id,title,body,lesson&reviewed=eq.true&order=culture_id.asc,title.asc").then(r=>{const c=window.DINCHARYA_STORIES||[],k=new Set(c.map(s=>s.culture_id+"|"+s.title));all=[...c,...r.filter(s=>!k.has(s.culture_id+"|"+s.title))];draw()}).catch(()=>{all=(window.DINCHARYA_STORIES||[]).slice();draw()});
