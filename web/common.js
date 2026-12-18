@@ -77,11 +77,7 @@ function translateHindiTree(root = document.body) {
     if (translated === trimmed) {
       translated = trimmed;
       const entries = Object.entries(I18N.hi).filter(([source]) => source.length >= 5).sort((a,b) => b[0].length - a[0].length);
-      for (const [source, target] of entries) {
-        const escaped = source.replace(/[.*+?^${}()|[\\]\\]/g, "\\\\const raw = node.nodeValue, trimmed = raw.trim(), translated = tr(trimmed);
-    if (translated !== trimmed) node.nodeValue = raw.replace(trimmed, translated);");
-        translated = translated.replace(new RegExp("(?<![A-Za-z])" + escaped + "(?![A-Za-z])", "g"), target);
-      }
+      for (const [source, target] of entries) translated = translated.split(source).join(target);
     }
     if (translated !== trimmed) node.nodeValue = raw.replace(trimmed, translated);
   }
