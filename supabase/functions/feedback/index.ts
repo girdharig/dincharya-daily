@@ -1,29 +1,15 @@
 // feedback: public form endpoint for feedback, suggestions, issues and complaints.
 // POST { kind, message, name?, email?, page?, website? }
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/cors.ts";
+import { db } from "../_shared/db.ts";
+import { clientIp, init, sha256Hex } from "../_shared/http.ts";
+import { allow } from "../_shared/limits.ts";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const APP_URL = Deno.env.get("APP_URL") ?? "";
-const cors = {
-  "Access-Control-Allow-Origin": APP_URL || "*",
-  "Access-Control-Allow-Headers": "content-type, authorization, apikey",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const reply = (b: unknown, status = 200) =>
-  new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const KINDS = new Set(["feedback", "suggestion", "issue", "complaint"]);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-async function sha(s: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 Deno.serve(async (req) => {
-  const cors = corsHeaders(req, "POST, OPTIONS");
-  const reply = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  const { cors, reply } = init(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply({ ok: false, message: "Method not allowed." }, 405);
   let b: any;
@@ -42,8 +28,8 @@ Deno.serve(async (req) => {
   if (email && !EMAIL_RE.test(email)) return reply({ ok: false, message: "That email address doesn't look right. Leave it blank if you prefer." }, 400);
 
   const { data: cfg } = await db.from("admin_config").select("visit_salt").eq("id", 1).maybeSingle();
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-  const ip_hash = await sha(`${cfg?.visit_salt ?? ""}|${ip}`);
+  const ip_hash = await sha256Hex(`${cfg?.visit_salt ?? ""}|feedback|${clientIp(req)}`);
+  if (!(await allow("feedback:global", 86400, 300))) return reply({ ok: false, message: "We're receiving a lot of messages right now. Please try again tomorrow." }, 429);
 
   const since = new Date(Date.now() - 3600_000).toISOString();
   const { count } = await db.from("feedback").select("id", { count: "exact", head: true }).eq("ip_hash", ip_hash).gte("created_at", since);

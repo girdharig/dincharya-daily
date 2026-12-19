@@ -2,18 +2,10 @@
 // and ticks the matching habit in the person's Healthy Living plan. Private: only a hash of the
 // device token is stored, and everything is deleted with "Delete my data".
 // POST { token, action: "save" | "list" | "delete_session", ... }
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/cors.ts";
+import { db } from "../_shared/db.ts";
+import { init, ipKey } from "../_shared/http.ts";
+import { allow } from "../_shared/limits.ts";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const APP_URL = Deno.env.get("APP_URL") ?? "";
-const cors = {
-  "Access-Control-Allow-Origin": APP_URL || "*",
-  "Access-Control-Allow-Headers": "content-type, authorization, apikey",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const reply = (b: unknown, status = 200) =>
-  new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const TOKEN_RE = /^[0-9a-f]{32,64}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -28,15 +20,16 @@ async function sha(s: string) {
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 Deno.serve(async (req) => {
-  const cors = corsHeaders(req, "POST, OPTIONS");
-  const reply = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  const { cors, reply } = init(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply({ ok: false }, 405);
   let b: any;
   try { b = await req.json(); } catch { return reply({ ok: false, message: "Invalid request." }, 400); }
   const token = String(b.token ?? "");
   if (!TOKEN_RE.test(token)) return reply({ ok: false, message: "Invalid session." }, 400);
+  if (b.action === "save" && !(await allow(`mindful:ip:${await ipKey(req)}`, 3600, 120))) {
+    return reply({ ok: false, message: "That's plenty for now. Please try again later." }, 429);
+  }
   const tokenHash = await sha("wellness|" + token);   // same hash the Healthy Living plan uses
 
   const { data: found } = await db.from("wellness_profiles").select("id,habit_ids").eq("token_hash", tokenHash).maybeSingle();

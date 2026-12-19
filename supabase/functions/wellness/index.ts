@@ -1,18 +1,10 @@
 // wellness: saves a person's Healthy Living plan and daily check-offs.
 // No login: the browser keeps a random token; only its hash is stored here.
 // POST { token, action: "get" | "save" | "toggle" | "delete", ... }
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/cors.ts";
+import { db } from "../_shared/db.ts";
+import { init, ipKey } from "../_shared/http.ts";
+import { allow } from "../_shared/limits.ts";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const APP_URL = Deno.env.get("APP_URL") ?? "";
-const cors = {
-  "Access-Control-Allow-Origin": APP_URL || "*",
-  "Access-Control-Allow-Headers": "content-type, authorization, apikey",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const reply = (b: unknown, status = 200) =>
-  new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const TOKEN_RE = /^[0-9a-f]{32,64}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -28,15 +20,17 @@ async function sha(s: string) {
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 Deno.serve(async (req) => {
-  const cors = corsHeaders(req, "POST, OPTIONS");
-  const reply = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  const { cors, reply } = init(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply({ ok: false }, 405);
   let b: any;
   try { b = await req.json(); } catch { return reply({ ok: false, message: "Invalid request." }, 400); }
   const token = String(b.token ?? "");
   if (!TOKEN_RE.test(token)) return reply({ ok: false, message: "Invalid session." }, 400);
+  // Anyone can mint a token, so cap how much a single address can write.
+  if (b.action !== "get" && !(await allow(`wellness:ip:${await ipKey(req)}`, 3600, 300))) {
+    return reply({ ok: false, message: "That's a lot of changes. Please try again in a little while." }, 429);
+  }
   const tokenHash = await sha("wellness|" + token);
 
   const { data: prof } = await db.from("wellness_profiles").select("*").eq("token_hash", tokenHash).maybeSingle();

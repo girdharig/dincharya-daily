@@ -2,9 +2,7 @@
 // A reply of STOP switches that person's WhatsApp messages off.
 // Configure in Meta: Callback URL = <FUNCTIONS_URL>/whatsapp-webhook, Verify token = WA_VERIFY_TOKEN,
 // subscribe to the "messages" field.
-import { createClient } from "npm:@supabase/supabase-js@2";
-
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+import { db } from "../_shared/db.ts";
 const VERIFY = Deno.env.get("WA_VERIFY_TOKEN") ?? "";
 const SECRET = Deno.env.get("WA_APP_SECRET") ?? "";
 const STOP_WORDS = new Set(["stop", "stop all", "unsubscribe", "cancel", "end", "quit"]);

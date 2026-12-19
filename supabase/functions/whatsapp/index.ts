@@ -1,26 +1,20 @@
 // whatsapp: verify a subscriber's WhatsApp number with a 6-digit code.
-// POST { token, action: "send_code" | "verify", code? }  (token = manage token from the emails)
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { sendTemplate, waConfigured, TPL_OTP } from "./wa.ts";
+// POST { token, action: "send_code" | "verify", code? }  (token = management token)
+//
+// Anyone can type any phone number into the sign-up form, so the code is the only proof the
+// number belongs to the subscriber, and sending one is a message to a stranger's phone.
+// That is why sends are capped per subscriber, per number and per IP.
+import { db } from "../_shared/db.ts";
+import { init, ipKey, sha256Hex, UUID_RE } from "../_shared/http.ts";
+import { allow } from "../_shared/limits.ts";
+import { findByManageToken } from "../_shared/tokens.ts";
+import { sendTemplate, waConfigured, TPL_OTP } from "../_shared/wa.ts";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-async function hash(code: string, id: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${id}:${code}`));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+const hash = (code: string, id: string) => sha256Hex(`${id}:${code}`);
+const COLUMNS = "id,status,phone,whatsapp_status,wa_code_hash,wa_code_expires,wa_code_sent_at,wa_code_attempts";
 
 Deno.serve(async (req) => {
-  const origin = req.headers.get("Origin") ?? "";
-  const allowedOrigins = new Set(["https://dincharya.co.in", "https://www.dincharya.co.in"]);
-  const cors = {
-    ...(allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
-    "Access-Control-Allow-Headers": "content-type, authorization, apikey",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Vary": "Origin",
-  };
-  const reply = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  const { cors, reply } = init(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply({ ok: false }, 405);
   let b: any;
@@ -28,7 +22,7 @@ Deno.serve(async (req) => {
   const token = String(b.token ?? "");
   if (!UUID_RE.test(token)) return reply({ ok: false, message: "Invalid link." }, 400);
 
-  const { data: s } = await db.from("subscribers").select("*").eq("unsubscribe_token", token).maybeSingle();
+  const s = await findByManageToken(token, COLUMNS);
   if (!s) return reply({ ok: false, message: "This link is invalid." }, 404);
   if (s.status !== "active") return reply({ ok: false, message: "Confirm your email first." }, 409);
   if (!s.phone) return reply({ ok: false, message: "No WhatsApp number on file." }, 400);
@@ -40,6 +34,13 @@ Deno.serve(async (req) => {
     if (s.wa_code_sent_at && Date.now() - new Date(s.wa_code_sent_at).getTime() < 60_000) {
       return reply({ ok: false, message: "Please wait a minute before asking for another code." }, 429);
     }
+    const phoneKey = (await sha256Hex(`wa|${s.phone}`)).slice(0, 24);
+    const withinLimits =
+      (await allow(`wa:sub:${s.id}`, 86400, 5)) &&      // 5 codes a day per subscriber
+      (await allow(`wa:phone:${phoneKey}`, 86400, 5)) &&  // ...and per number, however many sign-ups name it
+      (await allow(`wa:ip:${await ipKey(req)}`, 3600, 20));
+    if (!withinLimits) return reply({ ok: false, message: "Too many codes requested. Please try again tomorrow." }, 429);
+
     const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
     const code = String(n).padStart(6, "0");
     try {
@@ -71,8 +72,10 @@ Deno.serve(async (req) => {
       await db.from("subscribers").update({ wa_code_attempts: s.wa_code_attempts + 1 }).eq("id", s.id);
       return reply({ ok: false, message: "That code isn't right. Try again." }, 400);
     }
+    // The phone's owner just proved control of the number, so this is the real consent moment.
     await db.from("subscribers").update({
-      whatsapp_status: "active", wa_code_hash: null, wa_code_expires: null, wa_code_attempts: 0,
+      whatsapp_status: "active", whatsapp_consent_at: new Date().toISOString(),
+      wa_code_hash: null, wa_code_expires: null, wa_code_attempts: 0,
     }).eq("id", s.id);
     return reply({ ok: true, message: "WhatsApp is on. You'll get a short message each day." });
   }

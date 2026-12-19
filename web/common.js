@@ -109,6 +109,17 @@ async function fn(name, body) {
     return {...j, ok: r.ok && j.ok !== false, message: j.message || (r.ok ? "Done." : "Something went wrong. Try again.")};
   } catch { return {ok: false, message: "Can't reach the server. Check your connection and try again."}; }
 }
+// Cloudflare Turnstile widget for the sign-up form. Does nothing while TURNSTILE_SITE_KEY is empty.
+function loadTurnstile(mount, onToken) {
+  if (!CFG.TURNSTILE_SITE_KEY) return;
+  const start = () => window.turnstile.render(mount, {
+    sitekey: CFG.TURNSTILE_SITE_KEY, callback: onToken,
+    "expired-callback": () => onToken(""), "error-callback": () => onToken("")});
+  if (window.turnstile) return start();
+  const s = document.createElement("script");
+  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  s.async = true; s.onload = start; document.head.append(s);
+}
 function tr(s) { return (I18N[LANG] && I18N[LANG][s]) || s; }
 // Story illustrations use curated scenes when provided. Database stories without an art field
 // receive a stable title-specific illustration so different stories don't all show the same culture image.

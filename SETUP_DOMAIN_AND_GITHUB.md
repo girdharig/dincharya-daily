@@ -1,5 +1,8 @@
 # Custom domain and GitHub
 
+> Security changes and the order to roll them out are in `SECURITY_HARDENING.md`. Database changes: run `supabase db push` before deploying functions.
+> The hosting steps below describe Netlify; recent commits moved the site to Cloudflare Pages, so adapt them (`web/_headers` is read by both).
+
 ## 1. Custom domain: www.dincharya.co.in
 1. Netlify > your site > Domain management > **Add a domain** > `www.dincharya.co.in`. Also add `dincharya.co.in`, and make **www** the primary domain.
 2. At your domain registrar's DNS page add:
@@ -33,4 +36,4 @@ git push -u origin main
 - **Website auto-deploy:** Netlify > Site configuration > Build & deploy > Link repository > choose the repo. `netlify.toml` already publishes the `web` folder, so every push updates the site.
 - **Functions:** the workflow in `.github/workflows` deploys the Supabase functions when you run it by hand.
 - Never commit `.env` or `supabase/cron.sql` (they are in `.gitignore`).
-- Database changes made in the Supabase dashboard are not in this repo yet. Run `supabase db pull` once to save them into `supabase/migrations`.
+- Make every database change as a migration file from now on. Run `supabase db pull` once to capture what was created by hand in the dashboard, and commit it.
