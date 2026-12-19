@@ -1,26 +1,26 @@
 // admin: password-protected API behind /admin. Everything except `login` needs a session token.
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/cors.ts";
+import { db } from "../_shared/db.ts";
+import { FUNCTIONS_URL } from "../_shared/env.ts";
+import { clientIp, init } from "../_shared/http.ts";
+import { allow } from "../_shared/limits.ts";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const APP_URL = Deno.env.get("APP_URL") ?? "";
-const FUNCTIONS_URL = Deno.env.get("FUNCTIONS_URL") ?? "https://eyfrpfstkcthxmhfiwpd.supabase.co/functions/v1";
-const cors = {
-  "Access-Control-Allow-Origin": APP_URL || "*",
-  "Access-Control-Allow-Headers": "content-type, authorization, apikey",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const reply = (b: unknown, status = 200) =>
-  new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
+// Current target for password hashing. Hashes made with fewer iterations are upgraded
+// transparently at the next successful login (see `login`).
+const PBKDF2_ITER = 600_000;
+const LEGACY_ITER = 100_000;
+// Failed logins allowed from one address in 15 minutes, and from everywhere in an hour.
+// The global cap is what still protects the password if the IP can be spoofed.
+const MAX_FAILS_PER_IP = 5;
+const MAX_FAILS_GLOBAL_PER_HOUR = 30;
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const hex = (u: Uint8Array) => [...u].map((b) => b.toString(16).padStart(2, "0")).join("");
 const unhex = (h: string) => Uint8Array.from(h.match(/.{2}/g)!.map((x) => parseInt(x, 16)));
 const safeEq = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 async function sha(s: string) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc(s)))); }
-async function pbkdf2(pw: string, saltHex: string) {
+async function pbkdf2(pw: string, saltHex: string, iterations: number) {
   const key = await crypto.subtle.importKey("raw", enc(pw), "PBKDF2", false, ["deriveBits"]);
-  return hex(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(saltHex), iterations: 100000 }, key, 256)));
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(saltHex), iterations }, key, 256)));
 }
 async function hmac(keyStr: string, msg: string) {
   const key = await crypto.subtle.importKey("raw", enc(keyStr), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -30,9 +30,7 @@ const clamp = (n: unknown, lo: number, hi: number, d: number) => { const v = Num
 const cleanQ = (q: unknown) => String(q ?? "").replace(/[^a-zA-Z0-9@._+\- ]/g, "").slice(0, 80);
 
 Deno.serve(async (req) => {
-  const cors = corsHeaders(req, "POST, OPTIONS");
-  const reply = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  const { cors, reply } = init(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply({ ok: false }, 405);
   let b: any;
@@ -40,18 +38,35 @@ Deno.serve(async (req) => {
 
   const { data: cfg } = await db.from("admin_config").select("*").eq("id", 1).maybeSingle();
   if (!cfg) return reply({ ok: false, message: "Admin isn't set up." }, 503);
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-  const ipHash = await sha(`${cfg.visit_salt}|${ip}`);
+  const ipHash = await sha(`${cfg.visit_salt}|admin-login|${clientIp(req)}`);
+  const iter: number = cfg.password_iter ?? LEGACY_ITER;
 
   // ---- login -------------------------------------------------------------
   if (b.action === "login") {
     const since = new Date(Date.now() - 15 * 60_000).toISOString();
     const { count } = await db.from("admin_attempts").select("id", { count: "exact", head: true })
       .eq("ip_hash", ipHash).eq("ok", false).gte("ts", since);
-    if ((count ?? 0) >= 5) return reply({ ok: false, message: "Too many attempts. Try again in 15 minutes." }, 429);
-    const ok = safeEq(await pbkdf2(String(b.password ?? ""), cfg.password_salt), cfg.password_hash);
+    if ((count ?? 0) >= MAX_FAILS_PER_IP) return reply({ ok: false, message: "Too many attempts. Try again in 15 minutes." }, 429);
+    const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+    const { count: globalFails } = await db.from("admin_attempts").select("id", { count: "exact", head: true })
+      .eq("ok", false).gte("ts", hourAgo);
+    // Fail closed: if the limiter is down, nobody gets unlimited password guesses.
+    if ((globalFails ?? 0) >= MAX_FAILS_GLOBAL_PER_HOUR || !(await allow("admin:login", 3600, 120, false))) {
+      return reply({ ok: false, message: "Sign-in is temporarily locked. Try again later." }, 429);
+    }
+    const ok = safeEq(await pbkdf2(String(b.password ?? ""), cfg.password_salt, iter), cfg.password_hash);
     await db.from("admin_attempts").insert({ ip_hash: ipHash, ok });
     if (!ok) return reply({ ok: false, message: "Wrong password." }, 401);
+    if (iter < PBKDF2_ITER) {
+      // Right password at the old strength: store it again at the new one. The session key is
+      // untouched so other signed-in sessions keep working. Best effort; login still succeeds.
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const { error } = await db.from("admin_config").update({
+        password_salt: salt, password_hash: await pbkdf2(String(b.password), salt, PBKDF2_ITER),
+        password_iter: PBKDF2_ITER, updated_at: new Date().toISOString(),
+      }).eq("id", 1);
+      if (error) console.error("password rehash skipped (apply the latest migration?)", error.message);
+    }
     const payload = `${Date.now() + 8 * 3600_000}.${hex(crypto.getRandomValues(new Uint8Array(8)))}`;
     return reply({ ok: true, token: `${payload}.${await hmac(cfg.session_key, payload)}` });
   }
@@ -72,6 +87,7 @@ Deno.serve(async (req) => {
           APP_URL: env("APP_URL"), RESEND_API_KEY: env("RESEND_API_KEY"), CRON_SECRET: env("CRON_SECRET"),
           WA_TOKEN: env("WA_TOKEN"), WA_PHONE_NUMBER_ID: env("WA_PHONE_NUMBER_ID"),
           WA_APP_SECRET: env("WA_APP_SECRET"), WA_VERIFY_TOKEN: env("WA_VERIFY_TOKEN"),
+          TURNSTILE_SECRET: env("TURNSTILE_SECRET"),
         } });
       }
       case "visits": {
@@ -158,7 +174,7 @@ Deno.serve(async (req) => {
         return reply({ ok: true, message: "Deleted." });
       }
       case "event_add": {
-        const dates: string[] = (Array.isArray(b.dates) ? b.dates : []).map(String).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+        const dates: string[] = (Array.isArray(b.dates) ? b.dates : []).map(String).filter((d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d));
         const title = String(b.title ?? "").trim().slice(0, 120), description = String(b.description ?? "").trim().slice(0, 600);
         if (!title || !description || !dates.length) return reply({ ok: false, message: "Title, description and at least one date (YYYY-MM-DD) are required." }, 400);
         if (!["festival", "fast", "ritual", "spiritual"].includes(b.type)) return reply({ ok: false, message: "Bad type." }, 400);
@@ -185,7 +201,9 @@ Deno.serve(async (req) => {
         if (!secret) return reply({ ok: false, message: "CRON_SECRET isn't set in function secrets yet." }, 409);
         const r = await fetch(`${FUNCTIONS_URL}/send-digest`, { method: "POST", headers: { Authorization: `Bearer ${secret}` } });
         const text = await r.text();
-        return reply({ ok: r.ok, message: r.ok ? "Digest run finished." : `Digest failed (${r.status}): ${text.slice(0, 200)}`, result: r.ok ? JSON.parse(text) : null });
+        let result: unknown = null;
+        if (r.ok) { try { result = JSON.parse(text); } catch { /* not JSON */ } }
+        return reply({ ok: r.ok, message: r.ok ? "Digest run finished." : `Digest failed (${r.status}): ${text.slice(0, 200)}`, result });
       }
       case "purge_visits": {
         const days = clamp(b.days, 1, 3650, 90);
@@ -196,12 +214,12 @@ Deno.serve(async (req) => {
       case "change_password": {
         const next = String(b.new_password ?? "");
         if (next.length < 12) return reply({ ok: false, message: "Use at least 12 characters." }, 400);
-        if (!safeEq(await pbkdf2(String(b.current_password ?? ""), cfg.password_salt), cfg.password_hash)) {
+        if (!safeEq(await pbkdf2(String(b.current_password ?? ""), cfg.password_salt, iter), cfg.password_hash)) {
           return reply({ ok: false, message: "Current password is wrong." }, 401);
         }
         const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
         const { error } = await db.from("admin_config").update({
-          password_salt: salt, password_hash: await pbkdf2(next, salt),
+          password_salt: salt, password_hash: await pbkdf2(next, salt, PBKDF2_ITER), password_iter: PBKDF2_ITER,
           session_key: hex(crypto.getRandomValues(new Uint8Array(32))), updated_at: new Date().toISOString(),
         }).eq("id", 1);
         if (error) throw error;

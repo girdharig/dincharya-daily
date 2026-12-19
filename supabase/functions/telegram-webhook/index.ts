@@ -2,9 +2,7 @@
 //   /start <code>  connects that chat to the subscription whose Telegram link carried <code>
 //   /stop          pauses Telegram messages     /start (no code)  resumes them
 // Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
-import { createClient } from "npm:@supabase/supabase-js@2";
-
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+import { db } from "../_shared/db.ts";
 const BOT = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,6 +30,9 @@ Deno.serve(async (req) => {
       await db.from("subscribers").update({ telegram_status: "stopped" }).eq("telegram_chat_id", chatId);
       await say(chatId, "Okay, I've paused your Dincharya messages here. Send /start any time to turn them back on.");
     } else if (cmd === "/start" && arg && UUID_RE.test(arg)) {
+      // One chat belongs to one subscription: release it from any other row first.
+      await db.from("subscribers").update({ telegram_chat_id: null, telegram_status: "none" })
+        .eq("telegram_chat_id", chatId).neq("telegram_token", arg);
       const { data } = await db.from("subscribers").update({ telegram_chat_id: chatId, telegram_status: "active" })
         .eq("telegram_token", arg).neq("status", "unsubscribed").select("id");
       await say(chatId, data?.length

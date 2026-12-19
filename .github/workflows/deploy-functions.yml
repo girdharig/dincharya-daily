@@ -1,23 +1,38 @@
 name: Deploy Supabase Functions
 
+# Manual, or on pushes to main that touch the functions. Database changes are NOT applied
+# here: run `supabase db push` yourself first (see SETUP_DOMAIN_AND_GITHUB.md), because the
+# functions expect the newest migration to be in place.
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'supabase/functions/**'
       - '.github/workflows/deploy-functions.yml'
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          version: latest
+          node-version: 22
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      # Never ship functions that don't compile or whose tests fail.
+      - run: node --test supabase/functions/_shared/*.test.ts
+      - run: deno check supabase/functions/*/index.ts
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with:
+          version: 2.122.1
       - name: Deploy functions
-        run: |
-          supabase functions deploy --project-ref ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: supabase functions deploy --project-ref ${{ secrets.SUPABASE_PROJECT_REF }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

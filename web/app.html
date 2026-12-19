@@ -320,6 +320,8 @@ function sub(app) {
     el("p", {class: "sub", text: "We'll send a 6-digit code on WhatsApp after you confirm your email."})]);
   const tgBox = el("div", {hidden: ""}, [el("p", {class: "sub", text: "After you confirm your email, we'll show a button that opens our Telegram bot. Press Start there and you're connected. Send /stop to pause."})]);
   wa.onchange = () => { waBox.hidden = !wa.checked; }; tg.onchange = () => { tgBox.hidden = !tg.checked; };
+  const tsBox = el("div", {class: "ts"}); let tsToken = "";
+  loadTurnstile(tsBox, t => { tsToken = t; });
   const msg = el("p", {class: "msg", role: "status"});
   const btn = el("button", {class: "btn", text: "Subscribe free"});
   const bad = t => { msg.className = "msg bad"; msg.textContent = t; };
@@ -329,13 +331,15 @@ function sub(app) {
     const num = ph.value.trim(), hasNum = !["", "+", "+91"].includes(num);
     if (hasNum && !/^\+[\d\s().-]{8,20}$/.test(num)) return bad("Start your mobile number with + and the country code, like +91 98765 43210.");
     if (wa.checked && !hasNum) return bad("Add your mobile number to get WhatsApp messages.");
-    const body = {email: em.value.trim(), cultures: st.cultures, send_time: tm.value, timezone: tzName(), language: LANG, website: hp.value};
+    if (CFG.TURNSTILE_SITE_KEY && !tsToken) return bad("Please complete the check below the button.");
+    const body = {email: em.value.trim(), cultures: st.cultures, send_time: tm.value, timezone: tzName(), language: LANG, website: hp.value, turnstile_token: tsToken};
     if (hasNum) body.phone = num;
     if (wa.checked) body.whatsapp_consent = true;
     if (tg.checked) body.telegram = true;
     btn.disabled = true; btn.textContent = "Subscribing…";
     const r = await fn("subscribe", body);
     btn.disabled = false; btn.textContent = "Subscribe free";
+    if (window.turnstile) { try { turnstile.reset(); } catch (e) {} } tsToken = "";
     msg.className = "msg " + (r.ok ? "ok" : "bad"); msg.textContent = r.message;
   };
   const editTraditions = el("button", {type: "button", class: "linkbtn", text: "Change traditions", onclick: () => { st.want = "sub"; st.view = "pick"; view(); window.scrollTo(0, 0); }});
@@ -345,7 +349,7 @@ function sub(app) {
     el("p", {class: "sub", text: "Start with + and your country code. Used only for the WhatsApp option below. Never shared or used for ads."}),
     el("label", {class: "check", for: "wa"}, [wa, el("span", {text: "Send my daily message on WhatsApp"})]), waBox,
     el("label", {class: "check", for: "tg"}, [tg, el("span", {text: "Send my daily message on Telegram"})]), tgBox,
-    el("div", {class: "selected-traditions"}, [el("p", {class: "sub", text: "Your daily message will follow:"}), el("strong", {text: st.cultures.map(c => NAMES[c]).join(", ")}), editTraditions]), btn, msg,
+    el("div", {class: "selected-traditions"}, [el("p", {class: "sub", text: "Your daily message will follow:"}), el("strong", {text: st.cultures.map(c => NAMES[c]).join(", ")}), editTraditions]), tsBox, btn, msg,
     el("p", {class: "sub"}, ["By subscribing you agree to the ", el("a", {href: "/privacy", text: "privacy notice"}), "."]));
 }
 document.getElementById("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { st.view = b.dataset.v; view(); window.scrollTo(0, 0); } });

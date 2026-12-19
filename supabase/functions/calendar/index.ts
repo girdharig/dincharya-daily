@@ -1,9 +1,7 @@
 // calendar: a live iCalendar feed of festivals and fasts. Calendar apps subscribe to its URL and refresh by themselves.
 //   GET /calendar?c=hindu,sikh&lang=en&days=365
-import { createClient } from "npm:@supabase/supabase-js@2";
-
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const APP_URL = Deno.env.get("APP_URL") ?? "";
+import { db } from "../_shared/db.ts";
+import { APP_URL } from "../_shared/env.ts";
 const NAMES: Record<string, string> = { hindu: "Hindu", christian: "Christian", muslim: "Muslim", buddhist: "Buddhist", jewish: "Jewish", sikh: "Sikh" };
 
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
@@ -38,7 +36,7 @@ Deno.serve(async (req) => {
     "X-WR-CALDESC:Festivals and fasts from Dincharya. Dates for lunar festivals can differ by region.",
     "REFRESH-INTERVAL;VALUE=DURATION:P1D", "X-PUBLISHED-TTL:PT12H"];
   for (const e of data ?? []) {
-    const desc = [e.description, e.meaning ? "Why it matters: " + e.meaning : "", APP_URL ? `More on Dincharya: ${APP_URL}/app?view=cal` : ""].filter(Boolean).join("\n\n");
+    const desc = [e.description, e.meaning ? "Why it matters: " + e.meaning : "", `More on Dincharya: ${APP_URL}/app?view=cal`].filter(Boolean).join("\n\n");
     lines.push("BEGIN:VEVENT", `UID:${e.on_date}-${e.culture_id}-${slug(e.title)}@dincharya`, `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${day(e.on_date)}`, `DTEND;VALUE=DATE:${nextDay(e.on_date)}`,
       `SUMMARY:${esc(e.title)}`, `CATEGORIES:${esc(NAMES[e.culture_id])}`, `DESCRIPTION:${esc(desc)}`, "TRANSP:TRANSPARENT", "END:VEVENT");

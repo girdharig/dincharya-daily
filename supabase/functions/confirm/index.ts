@@ -1,35 +1,17 @@
-// supabase/functions/confirm/index.ts
-// Deploy with: supabase functions deploy confirm --no-verify-jwt
-//
-// Email links point here with ?token=<uuid>.
-//  - GET  -> redirects to the app's /confirm page (so mail scanners that
-//            pre-fetch links can't confirm anyone by accident)
+// confirm: email links point here with ?token=<uuid>.
+//  - GET  -> redirects to the app's /confirm page (so mail scanners that pre-fetch links
+//            can't confirm anyone by accident)
 //  - POST -> the app page calls this when the person taps "Confirm"
 //
-// App page snippet (pages/confirm):
-//   const token = new URLSearchParams(location.search).get("token");
-//   const r = await fetch(`${FUNCTIONS_URL}/confirm`, {
-//     method: "POST", headers: { "Content-Type": "application/json" },
-//     body: JSON.stringify({ token }) });
-//   show(r.ok ? "You're subscribed." : "This link is invalid or has expired.");
+// A pending link works for 14 days. The management token is handed out only when the
+// address is first confirmed (and again for 24 hours, so a page refresh still works), not
+// to anyone who later replays an old confirmation link.
+import { db } from "../_shared/db.ts";
+import { APP_URL } from "../_shared/env.ts";
+import { init, UUID_RE } from "../_shared/http.ts";
 
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/cors.ts";
-
-const db = createClient(
-  Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-);
-const APP_URL = "https://dincharya.co.in";
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const cors = {
-  "Access-Control-Allow-Origin": APP_URL,
-  "Access-Control-Allow-Headers": "content-type, authorization, apikey",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-};
-const reply = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const PENDING_LINK_DAYS = 14;
+const REVEAL_WINDOW_MS = 24 * 3600_000;
 
 async function getToken(req: Request) {
   const q = new URL(req.url).searchParams.get("token");
@@ -38,9 +20,7 @@ async function getToken(req: Request) {
 }
 
 Deno.serve(async (req) => {
-  const cors = corsHeaders(req, "GET, POST, OPTIONS");
-  const reply = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  const { cors, reply } = init(req, "GET, POST, OPTIONS");
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const token = await getToken(req);
 
@@ -50,20 +30,32 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply({ ok: false }, 405);
   if (!token || !UUID_RE.test(token)) return reply({ ok: false, message: "Invalid link." }, 400);
 
-  // Idempotent: confirming twice is fine. Unsubscribed people are excluded, so an
-  // old confirmation link can't switch the digest back on.
-  const { data, error } = await db.from("subscribers")
-    .update({ status: "active" })
-    .eq("confirm_token", token)
-    .in("status", ["pending", "active"])
-    .select("id,unsubscribe_token,phone,whatsapp_status");
-
+  const { data: row, error } = await db.from("subscribers")
+    .select("id,status,manage_token,phone,whatsapp_status,confirm_sent_at,confirmed_at,created_at")
+    .eq("confirm_token", token).maybeSingle();
   if (error) { console.error(error); return reply({ ok: false, message: "Something went wrong." }, 500); }
-  if (!data?.length) return reply({ ok: false, message: "This link is invalid or has expired." }, 404);
-  const r = data[0];
+  // Unsubscribed people are excluded, so an old confirmation link can't switch the digest back on.
+  if (!row || row.status === "unsubscribed") return reply({ ok: false, message: "This link is invalid or has expired." }, 404);
+
+  let reveal = false;
+  if (row.status === "pending") {
+    const sentAt = new Date(row.confirm_sent_at ?? row.created_at).getTime();
+    if (Date.now() - sentAt > PENDING_LINK_DAYS * 86400_000) {
+      return reply({ ok: false, message: "This link has expired. Please subscribe again." }, 410);
+    }
+    const { error: e2 } = await db.from("subscribers")
+      .update({ status: "active", confirmed_at: new Date().toISOString() })
+      .eq("id", row.id).eq("status", "pending");
+    if (e2) { console.error(e2); return reply({ ok: false, message: "Something went wrong." }, 500); }
+    reveal = true;
+  } else if (row.confirmed_at) {
+    reveal = Date.now() - new Date(row.confirmed_at).getTime() < REVEAL_WINDOW_MS;
+  }
+
   return reply({
     ok: true, message: "You're subscribed.",
-    manage_token: r.unsubscribe_token, whatsapp_status: r.whatsapp_status,
-    phone_masked: r.phone ? "••••" + r.phone.slice(-4) : null,
+    manage_token: reveal ? row.manage_token : undefined,
+    whatsapp_status: reveal ? row.whatsapp_status : undefined,
+    phone_masked: reveal && row.phone ? "••••" + row.phone.slice(-4) : null,
   });
 });

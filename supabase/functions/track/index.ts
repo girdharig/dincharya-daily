@@ -1,27 +1,18 @@
 // track: privacy-friendly page view counter. No cookies, no IP stored.
 // The visitor id is a daily-rotating hash, so people can't be followed across days.
 // POST (text/plain JSON) { path, ref?, tz? }
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/cors.ts";
+import { db } from "../_shared/db.ts";
+import { APP_URL } from "../_shared/env.ts";
+import { clientIp, init, ipKey, sha256Hex } from "../_shared/http.ts";
+import { allow } from "../_shared/limits.ts";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const APP_URL = Deno.env.get("APP_URL") ?? "";
-const cors = {
-  "Access-Control-Allow-Origin": APP_URL || "*",
-  "Access-Control-Allow-Headers": "content-type, apikey",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|monitor|curl|wget|python|headless/i;
 const SKIP = /^\/(admin|confirm|unsubscribe|preferences)(\/|$)/;
 let salt = ""; let saltAt = 0;
 
-async function sha(s: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 Deno.serve(async (req) => {
-  const cors = corsHeaders(req, "POST, OPTIONS");
+  const { cors } = init(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return new Response(null, { status: 405, headers: cors });
   const ua = req.headers.get("user-agent") ?? "";
@@ -45,9 +36,9 @@ Deno.serve(async (req) => {
     const { data } = await db.from("admin_config").select("visit_salt").eq("id", 1).maybeSingle();
     salt = data?.visit_salt ?? ""; saltAt = Date.now();
   }
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
   const day = new Date().toISOString().slice(0, 10);
-  const visitor = (await sha(`${salt}|${day}|${ip}|${ua}`)).slice(0, 16);
+  const visitor = (await sha256Hex(`${salt}|visit|${day}|${clientIp(req)}|${ua}`)).slice(0, 16);
+  if (!(await allow(`track:ip:${await ipKey(req)}`, 3600, 600))) return new Response(null, { status: 204, headers: cors });
   const device = /Mobi|Android|iPhone|iPad/i.test(ua) ? "mobile" : "desktop";
   const tz = String(b.tz ?? "").slice(0, 60) || null;
 

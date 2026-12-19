@@ -315,7 +315,7 @@
       const icon = a.level === "good" ? "✅" : a.level === "improve" ? "🟡" : "🔴";
       lines.push(`${icon} ${a.title}: ${a.summary}`);
     });
-    lines.push("", "General guidance only — not medical advice.", "https://dincharya-daily.netlify.app/healthcheck");
+    lines.push("", "General guidance only — not medical advice.", "https://dincharya.co.in/healthcheck");
     return lines.join("\n");
   }
 

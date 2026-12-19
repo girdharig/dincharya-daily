@@ -1,42 +1,27 @@
-// supabase/functions/preferences/index.ts
-// Lets a subscriber change traditions, send time, language and time zone from the
-// "Change traditions or time" link in their emails. The emailed token
-// (subscribers.unsubscribe_token) is the credential.
+// preferences: lets a subscriber change traditions, send time, language, time zone and
+// delivery channels from the "Change traditions or time" link in their emails, and erase
+// their data. The management token (subscribers.manage_token) is the credential.
 //
-// POST { token, action: "get" }                       -> current settings
-// POST { token, action: "update", cultures, send_time, timezone, language }
-// GET  ?token=...                                     -> redirect to the app page
+// POST { token, action: "get" }
+// POST { token, action: "update", cultures, send_time, timezone, language, phone?, whatsapp_consent?, telegram? }
+// POST { token, action: "delete_account" }   erases the subscriber and everything keyed to them
+// GET  ?token=...                            redirects to the app page
+import { db } from "../_shared/db.ts";
+import { APP_URL } from "../_shared/env.ts";
+import { init, UUID_RE } from "../_shared/http.ts";
+import { findByManageToken } from "../_shared/tokens.ts";
 
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/cors.ts";
-
-const db = createClient(
-  Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-);
-const APP_URL = Deno.env.get("APP_URL") ?? "";
 const TG_BOT = Deno.env.get("TELEGRAM_BOT_USERNAME") ?? "";
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const LANG_RE = /^[a-z]{2}(-[A-Z]{2})?$/;
 const PHONE_RE = /^\+[1-9]\d{7,14}$/;
-
-const cors = {
-  "Access-Control-Allow-Origin": APP_URL,
-  "Access-Control-Allow-Headers": "content-type, authorization, apikey",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-};
-const reply = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 function validTimezone(tz: string) {
   try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; }
 }
 
 Deno.serve(async (req) => {
-  const cors = corsHeaders(req, "GET, POST, OPTIONS");
-  const reply = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  const { cors, reply } = init(req, "GET, POST, OPTIONS");
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
   if (req.method === "GET") {
@@ -50,9 +35,9 @@ Deno.serve(async (req) => {
   const token = String(b.token ?? "");
   if (!UUID_RE.test(token)) return reply({ ok: false, message: "Invalid link." }, 400);
 
-  const { data: sub } = await db.from("subscribers")
-    .select("id,email,cultures,language,timezone,send_time,status,phone,whatsapp_status,telegram_status,telegram_token")
-    .eq("unsubscribe_token", token).maybeSingle();
+  const sub = await findByManageToken(
+    token, "id,email,cultures,language,timezone,send_time,status,phone,whatsapp_status,telegram_status,telegram_token",
+  );
   if (!sub) return reply({ ok: false, message: "This link is invalid." }, 404);
 
   if (b.action === "get") {
@@ -66,13 +51,21 @@ Deno.serve(async (req) => {
     });
   }
 
+  if (b.action === "delete_account") {
+    // Cascades to send_log, wa_send_log and tg_send_log. The WhatsApp/Telegram links stop
+    // working because the row they point at is gone.
+    const { error } = await db.from("subscribers").delete().eq("id", sub.id);
+    if (error) { console.error(error); return reply({ ok: false, message: "Something went wrong. Please try again." }, 500); }
+    return reply({ ok: true, message: "Your subscription and the information we held about it have been deleted." });
+  }
+
   if (b.action === "update") {
     if (sub.status === "unsubscribed") {
       return reply({ ok: false, message: "You're unsubscribed. Subscribe again from the app." }, 409);
     }
     const picked: string[] = [...new Set<string>((Array.isArray(b.cultures) ? b.cultures : []).map(String))];
     const { data: known } = await db.from("cultures").select("id");
-    const ids = new Set((known ?? []).map((c) => c.id));
+    const ids = new Set((known ?? []).map((c: { id: string }) => c.id));
     if (!picked.length || picked.some((c) => !ids.has(c))) {
       return reply({ ok: false, message: "Choose at least one tradition." }, 400);
     }

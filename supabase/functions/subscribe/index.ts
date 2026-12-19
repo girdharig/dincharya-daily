@@ -1,12 +1,20 @@
 // subscribe: validates a sign-up, saves it as pending, sends a confirmation email.
-// POST { email, cultures[], language?, timezone?, send_time?, phone?, whatsapp_consent?, telegram? }
+// POST { email, cultures[], language?, timezone?, send_time?, phone?, whatsapp_consent?, telegram?, turnstile_token? }
 // phone is optional. WhatsApp needs the phone plus whatsapp_consent. Telegram needs neither.
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/cors.ts";
+//
+// Abuse controls (this endpoint sends email to arbitrary addresses, so it is the one most
+// worth abusing): honeypot, per-IP and global hourly caps, a per-address daily cap, the
+// 10-minute resend throttle, and Cloudflare Turnstile once TURNSTILE_SECRET is set.
+import { db } from "../_shared/db.ts";
+import { FUNCTIONS_URL } from "../_shared/env.ts";
+import { init, ipKey, clientIp } from "../_shared/http.ts";
+import { allow } from "../_shared/limits.ts";
+import { turnstileOk } from "../_shared/turnstile.ts";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const FUNCTIONS_URL = Deno.env.get("FUNCTIONS_URL") ?? "https://eyfrpfstkcthxmhfiwpd.supabase.co/functions/v1";
 const FROM = Deno.env.get("FROM_EMAIL") ?? "Dincharya <onboarding@resend.dev>";
+const PER_IP_HOURLY = Number(Deno.env.get("SUBSCRIBE_PER_IP_HOURLY") ?? 8);
+const GLOBAL_HOURLY = Number(Deno.env.get("SUBSCRIBE_GLOBAL_HOURLY") ?? 300);
+const PER_EMAIL_DAILY = 5;
 
 const OK = { ok: true, message: "Check your email to confirm your subscription." };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -19,9 +27,7 @@ function validTimezone(tz: string) {
 }
 
 Deno.serve(async (req) => {
-  const cors = corsHeaders(req, "POST, OPTIONS");
-  const reply = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  const { cors, reply } = init(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply({ ok: false, message: "Method not allowed." }, 405);
 
@@ -29,12 +35,17 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return reply({ ok: false, message: "Invalid request." }, 400); }
   if (b.website) return reply(OK); // honeypot
 
+  // Cheap checks first, so junk never costs a database call.
   const email = String(b.email ?? "").trim().toLowerCase();
   if (email.length > 254 || !EMAIL_RE.test(email)) return reply({ ok: false, message: "Enter a valid email address." }, 400);
 
+  const tooMany = { ok: false, message: "Too many sign-ups from your connection. Please try again later." };
+  if (!(await allow(`sub:ip:${await ipKey(req)}`, 3600, PER_IP_HOURLY))) return reply(tooMany, 429);
+  if (!(await allow("sub:global", 3600, GLOBAL_HOURLY))) return reply({ ok: false, message: "We're getting a lot of sign-ups right now. Please try again in a little while." }, 429);
+
   const picked: string[] = [...new Set<string>((Array.isArray(b.cultures) ? b.cultures : []).map(String))];
   const { data: known } = await db.from("cultures").select("id");
-  const knownIds = new Set((known ?? []).map((c) => c.id));
+  const knownIds = new Set((known ?? []).map((c: { id: string }) => c.id));
   if (!picked.length || picked.some((c) => !knownIds.has(c))) {
     return reply({ ok: false, message: "Choose at least one tradition from the list." }, 400);
   }
@@ -49,6 +60,12 @@ Deno.serve(async (req) => {
   }
   const wantWa = b.whatsapp_consent === true;
   if (wantWa && !phone) return reply({ ok: false, message: "Add your mobile number to get WhatsApp messages." }, 400);
+
+  if (!(await turnstileOk(b.turnstile_token, clientIp(req)))) {
+    return reply({ ok: false, message: "We couldn't verify you're a person. Reload the page and try again." }, 400);
+  }
+  // Same response either way, so this can't be used to find out who is subscribed.
+  if (!(await allow(`sub:email:${email}`, 86400, PER_EMAIL_DAILY))) return reply(OK);
 
   const prefs: Record<string, unknown> = {
     cultures: picked,
@@ -67,7 +84,11 @@ Deno.serve(async (req) => {
 
   if (!existing) {
     const { data, error } = await db.from("subscribers").insert({ email, ...prefs }).select().single();
-    if (error) { console.error(error); return reply({ ok: false, message: "Something went wrong. Try again." }, 500); }
+    if (error) {
+      if ((error as { code?: string }).code === "23505") return reply(OK); // lost a race with an identical sign-up
+      console.error(error);
+      return reply({ ok: false, message: "Something went wrong. Try again." }, 500);
+    }
     sub = data;
   } else if (existing.status === "active") {
     return reply(OK); // never let an anonymous request change an active subscriber
@@ -77,6 +98,7 @@ Deno.serve(async (req) => {
       patch.status = "pending";
       patch.confirm_token = crypto.randomUUID();
       patch.unsubscribe_token = crypto.randomUUID();
+      patch.manage_token = crypto.randomUUID();
       patch.telegram_token = crypto.randomUUID();
     }
     const { data, error } = await db.from("subscribers").update(patch).eq("id", existing.id).select().single();

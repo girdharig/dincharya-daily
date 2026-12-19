@@ -36,6 +36,15 @@ function render(s) {
     show(u);
   };
   const verify = el("div"), tgBox = el("div");
+  const del = el("button", {type: "button", class: "linkbtn", text: "Delete my subscription and data"});
+  const delMsg = el("p", {class: "msg", role: "status"});
+  del.onclick = async () => {
+    if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Tap again to permanently delete everything we hold for you"; return; }
+    del.disabled = true;
+    const r = await fn("preferences", {token, action: "delete_account"});
+    if (r.ok) { app.replaceChildren(el("h1", {text: "Deleted"}), el("p", {class: "msg ok", text: r.message})); return; }
+    del.disabled = false; delMsg.className = "msg bad"; delMsg.textContent = r.message;
+  };
   app.append(el("h2", {text: "Traditions"}), chipPicker(picked), el("label", {for: "tm", text: "Send time (" + tzName() + ")"}), tm,
     el("h2", {text: "Mobile number"}), el("label", {for: "ph", text: "Mobile number (optional, start with + and the country code)"}), ph,
     el("p", {class: "hint", text: "Used only for WhatsApp. Leave it empty if you don't want to share it."}),
@@ -43,7 +52,8 @@ function render(s) {
     el("label", {class: "check", for: "wa"}, [wa, el("span", {text: "WhatsApp" + (s.phone && s.whatsapp_status !== "none" ? " (" + masked(s.phone) + (s.whatsapp_status === "active" ? ", on" : ", not verified yet") + ")" : "")})]),
     el("label", {class: "check", for: "tg"}, [tg, el("span", {text: "Telegram" + (s.telegram_status === "active" ? " (connected)" : s.telegram_status === "stopped" ? " (paused: send /start to the bot to resume)" : "")})]),
     save, el("p", {class: "msg ok", id: "saved"}), msg, verify, tgBox,
-    el("p", {}, [el("a", {href: "unsubscribe?token=" + encodeURIComponent(token), text: "Unsubscribe instead"})]));
+    el("p", {}, [el("a", {href: "unsubscribe?token=" + encodeURIComponent(token), text: "Unsubscribe instead"})]),
+    el("p", {}, [del]), delMsg);
   if (s.phone && s.whatsapp_status === "pending") waVerify(token, verify, masked(s.phone), load);
   if (["pending", "stopped"].includes(s.telegram_status) || s.telegram_status === "active") tgConnect(tgBox, s.telegram_link, s.telegram_status);
 }
