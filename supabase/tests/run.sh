@@ -22,4 +22,5 @@ latest=$(ls migrations/*.sql | tail -1)
 psql -v ON_ERROR_STOP=1 -q -d $DB -f "$latest" >/dev/null 2>&1
 psql -v ON_ERROR_STOP=1 -q -d $DB -c "insert into cultures values ('hindu','Hindu') on conflict do nothing" >/dev/null
 psql -v ON_ERROR_STOP=1 -q -d $DB -f tests/behaviour.sql 2>&1 | grep -E "ok:|FAILED|ERROR" 
+psql -v ON_ERROR_STOP=1 -q -d $DB -f tests/seed_dates.sql 2>&1 | grep -E "ok:|FAILED|ERROR"
 echo "migration tests passed"

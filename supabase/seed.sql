@@ -4,14 +4,14 @@
 
 insert into events (culture_id,type,title,description,rule,reviewed) values
 ($q$buddhist$q$,$q$festival$q$,$q$Full moon Uposatha$q$,$q$A day for extra meditation, precepts and offerings at the temple.$q$,'fixed',true),
-($q$hindu$q$,$q$fast$q$,$q$Karwa Chauth$q$,$q$Many married women fast from sunrise until moonrise for their spouse’s long life.$q$,'fixed',true),
+($q$hindu$q$,$q$fast$q$,$q$Karwa Chauth$q$,$q$Many married women fast from sunrise until moonrise for their spouse’s long life. Dates follow the Indian calendar; elsewhere it can fall a day earlier.$q$,'fixed',true),
 ($q$christian$q$,$q$festival$q$,$q$All Saints’ Day$q$,$q$Remembering saints and those who lived faithfully.$q$,'fixed',true),
 ($q$christian$q$,$q$ritual$q$,$q$All Souls’ Day$q$,$q$Prayers and candles for the faithful departed.$q$,'fixed',true),
 ($q$hindu$q$,$q$ritual$q$,$q$Dhanteras$q$,$q$The start of Diwali: buy something small and auspicious, light a lamp at dusk.$q$,'fixed',true),
 ($q$hindu$q$,$q$festival$q$,$q$Diwali$q$,$q$The festival of lights: lamps, rangoli, Lakshmi puja and sweets with family.$q$,'fixed',true),
 ($q$sikh$q$,$q$festival$q$,$q$Bandi Chhor Divas$q$,$q$Remembers Guru Hargobind’s release and the lighting of Harmandir Sahib.$q$,'fixed',true),
 ($q$buddhist$q$,$q$ritual$q$,$q$New moon Uposatha$q$,$q$Observe the precepts and set aside time for quiet reflection.$q$,'fixed',true),
-($q$hindu$q$,$q$fast$q$,$q$Dev Uthani Ekadashi$q$,$q$Vishnu is said to wake from his rest; devotees fast and keep a night vigil.$q$,'fixed',true),
+($q$hindu$q$,$q$fast$q$,$q$Dev Uthani Ekadashi$q$,$q$Vishnu is said to wake from his rest; devotees fast and keep a night vigil. Vaishnava traditions often keep the fast a day later.$q$,'fixed',true),
 ($q$christian$q$,$q$festival$q$,$q$Christ the King$q$,$q$The last Sunday of the church year.$q$,'fixed',true),
 ($q$hindu$q$,$q$festival$q$,$q$Kartik Purnima$q$,$q$Full-moon bathing, lamp offerings and charity.$q$,'fixed',true),
 ($q$sikh$q$,$q$festival$q$,$q$Guru Nanak Gurpurab$q$,$q$The birth anniversary of Guru Nanak: kirtan, langar and processions.$q$,'fixed',true),

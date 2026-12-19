@@ -42,19 +42,19 @@
 | Subscribers beyond 1,000 were silently never emailed (API row cap) | Reads in pages of 500 with keyset pagination, with a time budget; the next run continues. |
 | No way to erase data | "Delete my subscription and data" on the preferences page; unsubscribed addresses erased after 30 days, unconfirmed sign-ups after 14 (`housekeeping()`); privacy page updated. |
 | Config duplicated and inconsistent | `_shared/env.ts`, `db.ts`, `http.ts`, `cors.ts`; hardcoded project URL and eight dead `cors` blocks removed. |
-| Hosting/CSP/headers | `Strict-Transport-Security`, COOP, enforced `frame-ancestors`/`base-uri`/`object-src`/`form-action`, and the full CSP in Report-Only (see below). |
+| Hosting/CSP/headers | `Strict-Transport-Security`, COOP, and an enforced Content-Security-Policy (see below). |
 | No tests, unpinned CI | Unit tests (time zones, DST, escaping), `deno check`, lint, migration tests on a Postgres service; actions pinned to commit SHAs; Supabase CLI pinned. |
 | Misc | `event_dates` no longer exposes unreviewed events; separate hashing salts per purpose; Telegram chat linked to one subscription only; cron secret read from Vault. |
 
-## Still open (not fixable from code)
+## Also done in a second pass
 
-- **CSP is Report-Only for scripts and styles**, because the pages use inline scripts and I couldn't click through
-  the live site. Open the browser console on each page, fix anything reported, then move the directives into the
-  enforced `Content-Security-Policy` line in `web/_headers`. Removing `'unsafe-inline'` would need nonces or
-  moving inline scripts into files.
-- **`netlify.toml` and the Netlify steps in `SETUP_DOMAIN_AND_GITHUB.md` look stale** (recent commits moved to
-  Cloudflare Pages). Delete them if you no longer deploy there; `_headers` works on both.
-- **WhatsApp OTP template name** defaults to `dinacharya_otp` (different spelling from the brand). Check it matches
-  the template approved in Meta, or set `WA_TEMPLATE_OTP`.
-- **Event dates** were not audited. Lunar dates are the product's main promise, so have someone who follows each
-  tradition review the seed data and anything added through the admin panel.
+- **CSP enforced.** I checked every page and script for what it loads: no inline event handlers, `eval`, workers, iframes or external scripts. The only third parties are Google Fonts, the Supabase project and Cloudflare Turnstile, and the share-as-image feature needs `blob:` images. The full policy is now enforced in `web/_headers`. It still allows `'unsafe-inline'` for scripts and styles, because the pages use inline `<script>` blocks.
+- **Netlify leftovers removed:** `netlify.toml` deleted, the Netlify origins removed from the CORS allowlist (list extra origins in `APP_URL`), the healthcheck share link now points at dincharya.co.in, and the setup doc describes Cloudflare Pages.
+- **Event dates checked.** All 14 fixed dates in `seed.sql` match Drik Panchang and SGPC listings for India and astronomical moon phases (new test: `supabase/tests/seed_dates.sql`). Two descriptions now carry the tradition/region difference (Dev Uthani Ekadashi: Vaishnavas keep it on 21 Nov; Karwa Chauth: a day earlier in the Americas), and the daily email footer carries the same "lunar dates can differ by region" note the website shows.
+
+## Still open (needs you)
+
+- **`supabase db pull`, the Turnstile keys and the Vault secret** cannot be done from the repo; see the roll-out order above.
+- **The seed only covers Oct–Nov 2026.** Whatever is live in your database for 2027 was not available to me. The date test is a pattern to extend: when you add a festival year, add its verified dates to `tests/seed_dates.sql`.
+- **Removing `'unsafe-inline'`** from the CSP would need the inline scripts moved to files or nonce/hash-based CSP, which in turn needs a build step.
+- **WhatsApp OTP template name** defaults to `dinacharya_otp` (different spelling from the brand). Check it matches the template approved in Meta, or set `WA_TEMPLATE_OTP`.

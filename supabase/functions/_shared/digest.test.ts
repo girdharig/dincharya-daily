@@ -54,6 +54,7 @@ test("email escapes content and keeps both links", () => {
   assert.ok(html.includes("Once &lt;upon&gt;"));
   assert.ok(html.includes("unsubscribe?token=U") && html.includes("preferences?token=M"));
   assert.ok(text.includes("Gurpurab"));
+  assert.ok(html.includes("differ by region") && text.includes("differ by region"));
   assert.ok(text.startsWith("Your day · Saturday, December 19"));
 });
 

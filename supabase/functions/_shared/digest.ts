@@ -63,13 +63,14 @@ export function buildEmail(
     ${story ? `<h3>Story for today</h3>${story}` : ""}
     ${soonHtml}
     <p><a href="${esc(link)}" style="color:#1F6F78;font-weight:bold">Open today in the app</a></p>
+    <p style="font-size:12px;color:#5B6180">Dates for lunar festivals can differ by region and community. When in doubt, follow your own community's calendar.</p>
     <p style="font-size:12px;color:#5B6180">You subscribed to this digest.
       <a href="${esc(prefsUrl)}">Change traditions or time</a> ·
       <a href="${esc(unsubUrl)}">Unsubscribe</a></p></div>`;
 
   const text = `Your day · ${pretty}\n\n` +
     items.map((i) => `- ${i.title} (${i.culture_id}): ${i.description}`).join("\n") + soonText +
-    `\n\nOpen in the app: ${link}\nChange preferences: ${prefsUrl}\nUnsubscribe: ${unsubUrl}`;
+    `\n\nLunar festival dates can differ by region and community.\nOpen in the app: ${link}\nChange preferences: ${prefsUrl}\nUnsubscribe: ${unsubUrl}`;
   return { html, text };
 }
 
